@@ -61,3 +61,90 @@ def test_encode_and_pad_exact_fit_has_no_padding_bytes():
     bits = encode_and_pad(data, 1, "L")
 
     assert len(bits) == version_info.total_data_codewords(1, "L") * 8
+
+def test_encode_numeric():
+    result = encode("01234567", mode="numeric")
+
+    assert result == (
+        "0001"
+        "0000001000"
+        "0000001100"
+        "0101011001"
+        "1000011"
+    )
+
+def test_encode_numeric_preserves_leading_zeros():
+    result = encode("007", mode="numeric")
+
+    assert result == "0001" + "0000000011" + "0000000111"
+
+def test_encode_numeric_rejects_non_numeric_characters():
+    with pytest.raises(ValueError):
+        encode('123ABC', mode='numeric')
+
+def test_encode_numeric_rejects_non_ascii_digits():
+    with pytest.raises(ValueError):
+        encode("１２３", mode="numeric")
+
+def test_encode_numeric_empty_string():
+    assert encode("", mode="numeric") == "0001" + "0000000000"
+
+# Alphanumeric mode tests
+
+def test_encode_alphanumeric():
+    result = encode("AB", mode="alphanumeric")
+
+    assert result == (
+        "0010"
+        "000000010"
+        "00111001101"
+    )
+
+
+def test_encode_alphanumeric_rejects_lowercase():
+    with pytest.raises(ValueError):
+        encode("hello", mode="alphanumeric")
+
+
+def test_encode_alphanumeric_rejects_unsupported_characters():
+    with pytest.raises(ValueError):
+        encode("HELLO!", mode="alphanumeric")
+
+
+# Byte mode tests
+
+def test_encode_utf8():
+    result = encode("é", mode="byte")
+
+    assert result == (
+        "0100"
+        "00000010"
+        "11000011"
+        "10101001"
+    )
+
+
+# General validation tests
+
+def test_encode_rejects_unsupported_mode():
+    with pytest.raises(ValueError):
+        encode("HELLO", mode="invalid")
+
+
+def test_encode_rejects_invalid_version():
+    with pytest.raises(ValueError):
+        encode("HELLO", mode="byte", version=5)
+
+
+def test_encode_and_pad_numeric():
+    bits = encode_and_pad("12345", 1, "L", mode="numeric")
+
+    assert len(bits) == version_info.total_data_codewords(1, "L") * 8
+    assert bits.startswith("0001" + "0000000101")
+
+
+def test_encode_and_pad_alphanumeric():
+    bits = encode_and_pad("HELLO", 1, "L", mode="alphanumeric")
+
+    assert len(bits) == version_info.total_data_codewords(1, "L") * 8
+    assert bits.startswith("0010" + "000000101")

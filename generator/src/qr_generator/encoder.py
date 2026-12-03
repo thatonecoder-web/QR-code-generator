@@ -66,7 +66,7 @@ def _character_count_bits(mode: str, version: int) -> int:
 
 def _encode_numeric(data: str) -> str:
     """Encode numeric data into binary groups."""
-    if not data.isascii() or not data.isdigit():
+    if data and (not data.isascii() or not data.isdigit()):
         raise ValueError(
             "Numeric mode only supports ASCII digits (0-9)"
         )
