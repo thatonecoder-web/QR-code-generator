@@ -1,3 +1,4 @@
+
 import pytest
 
 from qr_generator import version_info
@@ -47,11 +48,13 @@ def _decode_mask_and_level(matrix):
 
 
 def _decode(matrix, version):
+    """Decode the original payload from a generated QR matrix."""
     level, mask_id = _decode_mask_and_level(matrix)
     unmasked = apply_mask(matrix, mask_id)
 
     bits = _read_zig_zag_bits(unmasked)
     remainder = version_info.remainder_bits(version)
+
     if remainder:
         bits = bits[:-remainder]
 
@@ -63,24 +66,90 @@ def _decode(matrix, version):
     # De-interleave the data codewords back into their original blocks.
     blocks = [[] for _ in block_sizes]
     index = 0
+
     for position in range(max(block_sizes)):
         for block_index, size in enumerate(block_sizes):
             if position < size:
                 blocks[block_index].append(data_part[index])
                 index += 1
 
-    data_codewords = [codeword for block in blocks for codeword in block]
+    data_codewords = [
+        codeword for block in blocks for codeword in block
+    ]
+
     bits = codewords_to_bits(data_codewords)
 
-    assert bits[:4] == "0100", "mode indicator must be byte mode"
-    count = int(bits[4:12], 2)
-    payload_bits = bits[12:12 + count * 8]
-    payload_bytes = bytes(
-        int(payload_bits[i:i + 8], 2)
-        for i in range(0, len(payload_bits), 8)
+    mode_indicator = bits[:4]
+
+    count_widths = {
+        "0001": 10,
+        "0010": 9,
+        "0100": 8,
+    }
+
+    assert mode_indicator in count_widths, (
+        "unknown QR encoding mode"
     )
 
-    return payload_bytes.decode("utf-8"), level, mask_id
+    mode = {
+        "0001": "numeric",
+        "0010": "alphanumeric",
+        "0100": "byte",
+    }[mode_indicator]
+
+    count_width = count_widths[mode_indicator]
+    count = int(bits[4:4 + count_width], 2)
+    payload = bits[4 + count_width:]
+
+    if mode == "byte":
+        payload_bits = payload[:count * 8]
+
+        payload_bytes = bytes(
+            int(payload_bits[i:i + 8], 2)
+            for i in range(0, len(payload_bits), 8)
+        )
+
+        decoded = payload_bytes.decode("utf-8")
+
+    elif mode == "numeric":
+        decoded = ""
+        index = 0
+        remaining = count
+
+        while remaining >= 3:
+            value = int(payload[index:index + 10], 2)
+            decoded += f"{value:03d}"
+            index += 10
+            remaining -= 3
+
+        if remaining == 2:
+            value = int(payload[index:index + 7], 2)
+            decoded += f"{value:02d}"
+
+        elif remaining == 1:
+            value = int(payload[index:index + 4], 2)
+            decoded += str(value)
+
+    else:
+        charset = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
+        decoded = ""
+        index = 0
+        remaining = count
+
+        while remaining >= 2:
+            value = int(payload[index:index + 11], 2)
+
+            decoded += charset[value // 45]
+            decoded += charset[value % 45]
+
+            index += 11
+            remaining -= 2
+
+        if remaining == 1:
+            value = int(payload[index:index + 6], 2)
+            decoded += charset[value]
+
+    return decoded, level, mask_id
 
 
 @pytest.mark.parametrize("version", [1, 2, 3, 4])
@@ -113,20 +182,24 @@ def test_error_correction_codewords_are_recomputable(version, level):
 
     bits = _read_zig_zag_bits(unmasked)
     remainder = version_info.remainder_bits(version)
+
     if remainder:
         bits = bits[:-remainder]
 
     codewords = bits_to_codewords(bits)
     block_sizes = version_info.data_block_sizes(version, level)
+
     ec_per_block = version_info.error_correction_codewords_per_block(
         version, level
     )
+
     total_data = sum(block_sizes)
     data_part = codewords[:total_data]
     ec_part = codewords[total_data:]
 
     data_blocks = [[] for _ in block_sizes]
     index = 0
+
     for position in range(max(block_sizes)):
         for block_index, size in enumerate(block_sizes):
             if position < size:
@@ -135,13 +208,17 @@ def test_error_correction_codewords_are_recomputable(version, level):
 
     ec_blocks = [[] for _ in block_sizes]
     index = 0
+
     for position in range(ec_per_block):
         for block_index in range(len(block_sizes)):
             ec_blocks[block_index].append(ec_part[index])
             index += 1
 
     for data_block, ec_block in zip(data_blocks, ec_blocks):
-        assert generate_error_correction(data_block, ec_per_block) == ec_block
+        assert generate_error_correction(
+            data_block,
+            ec_per_block,
+        ) == ec_block
 
 
 def test_generate_selects_smallest_fitting_version():
@@ -162,7 +239,9 @@ def test_generate_selects_larger_version_when_needed():
 
 
 def test_generate_rejects_data_too_large_for_any_supported_version():
-    too_large = "x" * (version_info.max_byte_capacity(4, "H") + 1)
+    too_large = "x" * (
+        version_info.max_byte_capacity(4, "H") + 1
+    )
 
     with pytest.raises(ValueError):
         generate(too_large, "H")
@@ -193,3 +272,50 @@ def test_generate_has_the_single_always_dark_module():
         matrix = generate_for_version("x", version, "L")
 
         assert matrix.get(4 * version + 9, 8) is True
+
+
+# Integration tests for all encoding modes.
+
+@pytest.mark.parametrize(
+    ("data", "mode"),
+    [
+        ("0123456789012345", "numeric"),
+        ("HELLO WORLD", "alphanumeric"),
+        ("Café QR", "byte"),
+    ],
+)
+def test_generation_is_scannable_in_all_modes(data, mode):
+    matrix = generate_for_version(
+        data,
+        1,
+        "L",
+        mode,
+    )
+
+    decoded_text, decoded_level, _ = _decode(matrix, 1)
+
+    assert decoded_text == data
+    assert decoded_level == "L"
+
+
+@pytest.mark.parametrize(
+    ("data", "mode"),
+    [
+        ("0123456789012345", "numeric"),
+        ("HELLO WORLD", "alphanumeric"),
+        ("Café QR", "byte"),
+    ],
+)
+def test_generate_supports_all_encoding_modes(data, mode):
+    matrix = generate(
+        data,
+        error_correction="M",
+        mode=mode,
+    )
+
+    version = (matrix.size - 17) // 4
+
+    decoded_text, decoded_level, _ = _decode(matrix, version)
+
+    assert decoded_text == data
+    assert decoded_level == "M"
