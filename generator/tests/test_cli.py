@@ -1,4 +1,3 @@
-
 import pytest
 from pathlib import Path
 from types import SimpleNamespace
@@ -230,22 +229,10 @@ def test_invalid_output_extension(monkeypatch):
     assert exc.value.code == 2
 
 
-def test_missing_data(monkeypatch):
-    monkeypatch.setattr(
-        "sys.argv",
-        ["qr-generator"],
-    )
-
-    with pytest.raises(SystemExit) as exc:
-        cli.main()
-
-    assert exc.value.code == 2
-
-
 def test_generation_error(monkeypatch, tmp_path, capsys):
     output = tmp_path / "error.png"
 
-    def mock_generate(data, error_correction, mode):  # type: ignore
+    def mock_generate(data, error_correction, mode):
         raise ValueError("Invalid QR data")
 
     monkeypatch.setattr(cli, "generate", mock_generate)
@@ -257,7 +244,7 @@ def test_generation_error(monkeypatch, tmp_path, capsys):
     result = cli.main()
 
     assert result == 1
-    assert "Invalid QR data" in capsys.readouterr().err  # type: ignore
+    assert "Invalid QR data" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -366,3 +353,374 @@ def test_output_write_error(monkeypatch, tmp_path, capsys):
 
     assert result == 1
     assert "Permission denied" in captured.err
+
+
+# INTERACTIVE CLI TESTS
+
+
+def test_interactive_png_generation(monkeypatch, capsys):
+    matrix = SimpleNamespace(size=21)
+    calls = {}
+
+    responses = iter([
+        "Hello interactive CLI",
+        "H",
+        "1",
+        "1",
+        "interactive.png",
+        "12",
+        "5",
+    ])
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+
+    monkeypatch.setattr(
+        cli,
+        "generate",
+        lambda data, error_correction, mode: (
+            calls.update(
+                generate=(data, error_correction, mode)
+            ) or matrix
+        ),
+    )
+
+    def mock_save_png(matrix_arg, path, scale, quiet_zone):
+        calls["save"] = (matrix_arg, path, scale, quiet_zone)
+
+    monkeypatch.setattr(cli, "save_png", mock_save_png)
+    monkeypatch.setattr("sys.argv", ["qr-generator"])
+
+    result = cli.main()
+
+    assert result == 0
+    assert calls["generate"] == (
+        "Hello interactive CLI",
+        "H",
+        "numeric",
+    )
+    assert calls["save"] == (
+        matrix,
+        Path("interactive.png"),
+        12,
+        5,
+    )
+    assert "generated successfully" in capsys.readouterr().out
+
+
+def test_interactive_svg_generation(monkeypatch):
+    matrix = SimpleNamespace(size=25)
+    calls = {}
+
+    responses = iter([
+        "https://example.com",
+        "M",
+        "2",
+        "2",
+        "",
+        "",
+        "",
+    ])
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+
+    monkeypatch.setattr(
+        cli,
+        "generate",
+        lambda data, error_correction, mode: matrix,
+    )
+
+    def mock_save_svg(matrix_arg, path, scale, quiet_zone):
+        calls["save"] = (matrix_arg, path, scale, quiet_zone)
+
+    monkeypatch.setattr(cli, "save_svg", mock_save_svg)
+    monkeypatch.setattr("sys.argv", ["qr-generator", "--interactive"])
+
+    result = cli.main()
+
+    assert result == 0
+    assert calls["save"] == (
+        matrix,
+        Path("qrcode.svg"),
+        10,
+        4,
+    )
+
+
+def test_interactive_terminal_generation(monkeypatch, capsys):
+    matrix = SimpleNamespace(size=21)
+    calls = {}
+
+    responses = iter([
+        "Terminal test",
+        "Q",
+        "3",
+        "3",
+        "6",
+    ])
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+
+    monkeypatch.setattr(
+        cli,
+        "generate",
+        lambda data, error_correction, mode: (
+            calls.update(
+                generate=(data, error_correction, mode)
+            ) or matrix
+        ),
+    )
+
+    def mock_render_terminal(matrix_arg, quiet_zone):
+        calls["render"] = (matrix_arg, quiet_zone)
+        return "MOCK INTERACTIVE QR"
+
+    def mock_save_png(*args, **kwargs):
+        pytest.fail("Terminal mode should not save a PNG")
+
+    def mock_save_svg(*args, **kwargs):
+        pytest.fail("Terminal mode should not save an SVG")
+
+    monkeypatch.setattr(cli, "render_terminal", mock_render_terminal)
+    monkeypatch.setattr(cli, "save_png", mock_save_png)
+    monkeypatch.setattr(cli, "save_svg", mock_save_svg)
+    monkeypatch.setattr("sys.argv", ["qr-generator", "--interactive"])
+
+    result = cli.main()
+
+    captured = capsys.readouterr()
+
+    assert result == 0
+    assert calls["generate"] == ("Terminal test", "Q", "byte")
+    assert calls["render"] == (matrix, 6)
+    assert "MOCK INTERACTIVE QR" in captured.out
+    assert "Output:" not in captured.out
+
+
+def test_interactive_empty_data_retry(monkeypatch, capsys):
+    responses = iter([
+        "   ",
+        "Valid input",
+        "M",
+        "3",
+        "3",
+        "4",
+    ])
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+
+    monkeypatch.setattr(
+        cli,
+        "generate",
+        lambda data, error_correction, mode: SimpleNamespace(size=21),
+    )
+
+    monkeypatch.setattr(
+        cli,
+        "render_terminal",
+        lambda matrix_arg, quiet_zone: "MOCK QR",
+    )
+
+    monkeypatch.setattr("sys.argv", ["qr-generator"])
+
+    result = cli.main()
+
+    captured = capsys.readouterr()
+
+    assert result == 0
+    assert "Input cannot be empty" in captured.out
+    assert "MOCK QR" in captured.out
+
+
+def test_prompt_choice_rejects_invalid_input(monkeypatch, capsys):
+    responses = iter(["invalid", "H"])
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+
+    result = cli.prompt_choice(
+        "Select error correction",
+        {"L": "L", "M": "M", "Q": "Q", "H": "H"},
+        "M",
+    )
+
+    assert result == "H"
+    assert "Invalid choice" in capsys.readouterr().out
+
+
+def test_prompt_choice_uses_default(monkeypatch):
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: "",
+    )
+
+    result = cli.prompt_choice(
+        "Select error correction",
+        {"L": "L", "M": "M", "Q": "Q", "H": "H"},
+        "M",
+    )
+
+    assert result == "M"
+
+
+def test_prompt_integer_rejects_invalid_input(monkeypatch, capsys):
+    responses = iter(["not-a-number", "0", "15"])
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+
+    result = cli.prompt_integer(
+        "Pixels per module",
+        default=10,
+        minimum=1,
+    )
+
+    captured = capsys.readouterr()
+
+    assert result == 15
+    assert "valid whole number" in captured.out
+    assert "at least 1" in captured.out
+
+
+def test_prompt_integer_uses_default(monkeypatch):
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: "",
+    )
+
+    result = cli.prompt_integer(
+        "Quiet-zone width",
+        default=4,
+        minimum=0,
+    )
+
+    assert result == 4
+
+
+def test_interactive_nonexistent_output_directory(monkeypatch):
+    responses = iter([
+        "Hello",
+        "M",
+        "3",
+        "1",
+        "missing/output.png",
+        "",
+        "",
+    ])
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+
+    monkeypatch.setattr("sys.argv", ["qr-generator"])
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+
+    assert exc.value.code == 2
+
+
+def test_interactive_output_path_is_directory(monkeypatch, tmp_path):
+    responses = iter([
+        "Hello",
+        "M",
+        "3",
+        "1",
+        str(tmp_path),
+        "",
+        "",
+    ])
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+
+    monkeypatch.setattr("sys.argv", ["qr-generator"])
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+
+    assert exc.value.code == 2
+
+
+def test_interactive_invalid_output_extension(monkeypatch):
+    responses = iter([
+        "Hello",
+        "M",
+        "3",
+        "1",
+        "output.txt",
+        "",
+        "",
+    ])
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+
+    monkeypatch.setattr("sys.argv", ["qr-generator"])
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+
+    assert exc.value.code == 2
+
+
+def test_interactive_cancellation(monkeypatch, capsys):
+    def interrupt_input(prompt):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("builtins.input", interrupt_input)
+    monkeypatch.setattr("sys.argv", ["qr-generator"])
+
+    result = cli.main()
+
+    captured = capsys.readouterr()
+
+    assert result == 0
+    assert "Interactive session cancelled" in captured.out
+
+
+def test_interactive_eof_cancellation(monkeypatch, capsys):
+    def eof_input(prompt):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", eof_input)
+    monkeypatch.setattr("sys.argv", ["qr-generator"])
+
+    result = cli.main()
+
+    captured = capsys.readouterr()
+
+    assert result == 0
+    assert "Interactive session cancelled" in captured.out
+
+
+def test_interactive_rejects_positional_data(monkeypatch):
+    monkeypatch.setattr(
+        "sys.argv",
+        ["qr-generator", "Hello", "--interactive"],
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+
+    assert exc.value.code == 2
