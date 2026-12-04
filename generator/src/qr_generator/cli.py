@@ -35,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
         "-e",
         "--error-correction",
         choices=["L", "M", "Q", "H"],
-        default="M",
+        default=None,
         help="Error-correction level (default: M).",
     )
 
@@ -43,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
         "-m",
         "--mode",
         choices=["numeric", "alphanumeric", "byte"],
-        default="byte",
+        default=None,
         help="Encoding mode (default: byte).",
     )
 
@@ -51,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
         "-s",
         "--scale",
         type=int,
-        default=10,
+        default=None,
         help="Pixels per module (default: 10).",
     )
 
@@ -59,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
         "-q",
         "--quiet-zone",
         type=int,
-        default=4,
+        default=None,
         help="Quiet-zone width in modules (default: 4).",
     )
 
@@ -135,9 +135,9 @@ def interactive_setup() -> dict:
     print("\n=== QR-generator Interactive Mode ===\n")
 
     while True:
-        data = input("Enter text or URL to encode: ").strip()
+        data = input("Enter text or URL to encode: ")
 
-        if data:
+        if data.strip():
             break
 
         print("Input cannot be empty. Please try again.")
@@ -223,19 +223,29 @@ def interactive_setup() -> dict:
 def validate_output_path(
     parser: argparse.ArgumentParser,
     output_path: Path,
+    expected_extension: str | None = None,
 ) -> None:
     """Validate an output path before attempting to save."""
 
-    if not output_path.parent.exists():
+    if not output_path.parent.is_dir():
         parser.error(
-            f"output directory does not exist: {output_path.parent}"
+            "output directory does not exist or is not a directory: "
+            f"{output_path.parent}"
         )
 
     if output_path.exists() and output_path.is_dir():
         parser.error(f"output path is a directory: {output_path}")
 
-    if output_path.suffix.lower() not in {".png", ".svg"}:
+    extension = output_path.suffix.lower()
+
+    if extension not in {".png", ".svg"}:
         parser.error("output file must have a .png or .svg extension")
+
+    if expected_extension is not None and extension != expected_extension:
+        parser.error(
+            "output file extension must match the selected format: "
+            f"{expected_extension}"
+        )
 
 
 def generate_qr(
@@ -312,6 +322,27 @@ def main() -> int:
         )
 
     if interactive:
+        provided_options = []
+
+        if args.output is not None:
+            provided_options.append("--output")
+        if args.error_correction is not None:
+            provided_options.append("--error-correction")
+        if args.mode is not None:
+            provided_options.append("--mode")
+        if args.scale is not None:
+            provided_options.append("--scale")
+        if args.quiet_zone is not None:
+            provided_options.append("--quiet-zone")
+        if args.terminal:
+            provided_options.append("--terminal")
+
+        if provided_options:
+            parser.error(
+                "interactive mode cannot be combined with command-line "
+                "generation options: " + ", ".join(provided_options)
+            )
+
         try:
             config = interactive_setup()
         except (KeyboardInterrupt, EOFError):
@@ -321,7 +352,11 @@ def main() -> int:
         output_path = config["output_path"]
 
         if output_path is not None:
-            validate_output_path(parser, output_path)
+            validate_output_path(
+                parser,
+                output_path,
+                expected_extension=f".{config['output_format']}",
+            )
 
         return generate_qr(
             data=config["data"],
@@ -333,10 +368,15 @@ def main() -> int:
             terminal=config["output_format"] == "terminal",
         )
 
-    if args.scale <= 0:
+    error_correction = args.error_correction or "M"
+    mode = args.mode or "byte"
+    scale = args.scale if args.scale is not None else 10
+    quiet_zone = args.quiet_zone if args.quiet_zone is not None else 4
+
+    if scale <= 0:
         parser.error("scale must be greater than 0")
 
-    if args.quiet_zone < 0:
+    if quiet_zone < 0:
         parser.error("quiet zone cannot be negative")
 
     if not args.data.strip():
@@ -354,11 +394,11 @@ def main() -> int:
 
     return generate_qr(
         data=args.data,
-        error_correction=args.error_correction,
-        mode=args.mode,
+        error_correction=error_correction,
+        mode=mode,
         output_path=output_path,
-        scale=args.scale,
-        quiet_zone=args.quiet_zone,
+        scale=scale,
+        quiet_zone=quiet_zone,
         terminal=args.terminal,
     )
 
