@@ -4,11 +4,25 @@ All notable project changes are documented here.
 
 ## Unreleased — target v0.2.0
 
-### Planned
+### Added
 
-- Add an interactive CLI workflow for entering data and selecting error correction, encoding mode, and output format.
-- Add prompt validation, defaults, and graceful cancellation handling.
-- Expand CLI tests and documentation for interactive use.
+- Interactive CLI mode, available through `--interactive` or by omitting the positional data argument.
+- Guided selection of error-correction level, encoding mode, and output format.
+- Configurable output filename, image scale, and quiet-zone width in interactive mode.
+- Prompt validation, sensible defaults, and graceful cancellation handling.
+- Regression tests for interactive generation, invalid input, output paths, cancellation, and option conflicts.
+- Documentation for direct and interactive CLI workflows.
+
+### Fixed
+
+- Preserve leading and trailing whitespace in interactive text payloads instead of silently modifying the data before encoding.
+- Reject direct-generation options when interactive mode is active, rather than silently ignoring them.
+- Require interactive output filename extensions to match the selected PNG or SVG format.
+- Validate that the output parent path is a directory before attempting file creation.
+
+### Release notes
+
+- The package version remains `0.1.9.5` until v0.2.0 release verification is complete.
 
 ## v0.1.9.5 — CLI and Terminal Output
 
