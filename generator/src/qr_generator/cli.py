@@ -1,11 +1,15 @@
-
 """Command-line interface for QR-generator."""
 
 import argparse
 import sys
 from pathlib import Path
 
-from qr_generator import generate, save_png, save_svg
+from qr_generator import (
+    generate,
+    render_terminal,
+    save_png,
+    save_svg,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -23,8 +27,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-o",
         "--output",
-        default="qrcode.png",
-        help="Output file path (default: qrcode.png).",
+        default=None,
+        help="Output file path (default: qrcode.png unless using --terminal alone).",
     )
 
     parser.add_argument(
@@ -59,6 +63,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Quiet-zone width in modules (default: 4).",
     )
 
+    parser.add_argument(
+        "--terminal",
+        action="store_true",
+        help="Display the generated QR code in the terminal.",
+    )
+
     return parser
 
 
@@ -75,17 +85,23 @@ def main() -> int:
     if not args.data or not args.data.strip():
         parser.error("you must provide non-empty text or a URL to encode")
 
-    output_path = Path(args.output)
+    output_was_requested = args.output is not None
+    output_path = Path(args.output or "qrcode.png")
     extension = output_path.suffix.lower()
 
-    if not output_path.parent.exists():
-        parser.error(f"output directory does not exist: {output_path.parent}")
+    should_save = not args.terminal or output_was_requested
 
-    if output_path.exists() and output_path.is_dir():
-        parser.error(f"output path is a directory: {output_path}")
+    if should_save:
+        if not output_path.parent.exists():
+            parser.error(
+                f"output directory does not exist: {output_path.parent}"
+            )
 
-    if extension not in {".png", ".svg"}:
-        parser.error("output file must have a .png or .svg extension")
+        if output_path.exists() and output_path.is_dir():
+            parser.error(f"output path is a directory: {output_path}")
+
+        if extension not in {".png", ".svg"}:
+            parser.error("output file must have a .png or .svg extension")
 
     try:
         matrix = generate(
@@ -94,30 +110,42 @@ def main() -> int:
             mode=args.mode,
         )
 
-        if extension == ".png":
-            save_png(
-                matrix,
-                output_path,
-                scale=args.scale,
-                quiet_zone=args.quiet_zone,
+        if args.terminal:
+            print(
+                render_terminal(
+                    matrix,
+                    quiet_zone=args.quiet_zone,
+                )
             )
-        else:
-            save_svg(
-                matrix,
-                output_path,
-                scale=args.scale,
-                quiet_zone=args.quiet_zone,
-            )
+
+        if should_save:
+            if extension == ".png":
+                save_png(
+                    matrix,
+                    output_path,
+                    scale=args.scale,
+                    quiet_zone=args.quiet_zone,
+                )
+            else:
+                save_svg(
+                    matrix,
+                    output_path,
+                    scale=args.scale,
+                    quiet_zone=args.quiet_zone,
+                )
 
     except (TypeError, ValueError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+
     except Exception as exc:
         print(f"Unexpected error: {exc}", file=sys.stderr)
         return 1
 
-    print("QR Code generated successfully!")
-    print(f"Output: {output_path}")
+    if should_save:
+        print("QR Code generated successfully!")
+        print(f"Output: {output_path}")
+
     print(f"Matrix: {matrix.size}x{matrix.size}")
     print(f"Error correction: {args.error_correction}")
     print(f"Encoding mode: {args.mode}")

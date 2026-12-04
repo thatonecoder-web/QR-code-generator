@@ -1,3 +1,4 @@
+
 import pytest
 from pathlib import Path
 from types import SimpleNamespace
@@ -92,6 +93,131 @@ def test_custom_options(monkeypatch, tmp_path):
     assert calls["save"] == (15, 5)
 
 
+def test_terminal_only_generation(monkeypatch, capsys):
+    matrix = SimpleNamespace(size=21)
+    calls = {}
+
+    monkeypatch.setattr(
+        cli,
+        "generate",
+        lambda data, error_correction, mode: matrix,
+    )
+
+    def mock_render_terminal(matrix_arg, quiet_zone):
+        calls["render"] = (matrix_arg, quiet_zone)
+        return "MOCK QR CODE"
+
+    def mock_save_png(*args, **kwargs):
+        pytest.fail("Terminal-only mode should not save a PNG")
+
+    def mock_save_svg(*args, **kwargs):
+        pytest.fail("Terminal-only mode should not save an SVG")
+
+    monkeypatch.setattr(cli, "render_terminal", mock_render_terminal)
+    monkeypatch.setattr(cli, "save_png", mock_save_png)
+    monkeypatch.setattr(cli, "save_svg", mock_save_svg)
+    monkeypatch.setattr(
+        "sys.argv",
+        ["qr-generator", "Hello", "--terminal"],
+    )
+
+    result = cli.main()
+
+    captured = capsys.readouterr()
+
+    assert result == 0
+    assert calls["render"] == (matrix, 4)
+    assert "MOCK QR CODE" in captured.out
+    assert "Output:" not in captured.out
+
+
+def test_terminal_and_png_generation(monkeypatch, tmp_path, capsys):
+    matrix = SimpleNamespace(size=21)
+    output = tmp_path / "hello.png"
+    calls = {}
+
+    monkeypatch.setattr(
+        cli,
+        "generate",
+        lambda data, error_correction, mode: matrix,
+    )
+
+    monkeypatch.setattr(
+        cli,
+        "render_terminal",
+        lambda matrix_arg, quiet_zone: "MOCK QR CODE",
+    )
+
+    def mock_save_png(matrix_arg, path, scale, quiet_zone):
+        calls["save"] = (matrix_arg, path, scale, quiet_zone)
+
+    monkeypatch.setattr(cli, "save_png", mock_save_png)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "qr-generator",
+            "Hello",
+            "--terminal",
+            "-o",
+            str(output),
+        ],
+    )
+
+    result = cli.main()
+
+    captured = capsys.readouterr()
+
+    assert result == 0
+    assert calls["save"] == (matrix, output, 10, 4)
+    assert "MOCK QR CODE" in captured.out
+    assert str(output) in captured.out
+
+
+def test_terminal_custom_quiet_zone(monkeypatch, capsys):
+    matrix = SimpleNamespace(size=21)
+    calls = {}
+
+    monkeypatch.setattr(
+        cli,
+        "generate",
+        lambda data, error_correction, mode: matrix,
+    )
+
+    def mock_render_terminal(matrix_arg, quiet_zone):
+        calls["render"] = quiet_zone
+        return "MOCK QR CODE"
+
+    monkeypatch.setattr(cli, "render_terminal", mock_render_terminal)
+    monkeypatch.setattr(
+        "sys.argv",
+        ["qr-generator", "Hello", "--terminal", "-q", "6"],
+    )
+
+    result = cli.main()
+
+    assert result == 0
+    assert calls["render"] == 6
+    assert "MOCK QR CODE" in capsys.readouterr().out
+
+
+def test_terminal_invalid_output_extension(monkeypatch):
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "qr-generator",
+            "Hello",
+            "--terminal",
+            "-o",
+            "test.txt",
+        ],
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+
+    assert exc.value.code == 2
+
+
 def test_invalid_output_extension(monkeypatch):
     monkeypatch.setattr(
         "sys.argv",
@@ -119,7 +245,7 @@ def test_missing_data(monkeypatch):
 def test_generation_error(monkeypatch, tmp_path, capsys):
     output = tmp_path / "error.png"
 
-    def mock_generate(data, error_correction, mode): # type: ignore
+    def mock_generate(data, error_correction, mode):  # type: ignore
         raise ValueError("Invalid QR data")
 
     monkeypatch.setattr(cli, "generate", mock_generate)
