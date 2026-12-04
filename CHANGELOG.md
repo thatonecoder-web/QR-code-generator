@@ -1,5 +1,19 @@
 # Changelog
 
+
+## v0.1.9 – QR Rendering & Package API
+
+- Added PNG rendering using Python's standard library.
+- Added SVG rendering.
+- Added configurable rendering scale.
+- Added configurable quiet-zone dimensions.
+- Added PNG and SVG file-export functionality.
+- Added validation for incomplete matrices and invalid rendering parameters.
+- Exposed rendering functions through the package's public API.
+- Exposed QRMatrix and QR generation functions through the package's public API.
+- Added comprehensive renderer tests.
+- Expanded regression test coverage to 213 tests.
+
 ## v0.1.8 – Complete QR Generation Pipeline
 
 - Added QR version handling and capacity calculations.

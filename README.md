@@ -23,15 +23,18 @@ The project is currently being built incrementally, with features being added an
 
 ## 🛠️ Planned Features
 
+
+## 🛠️ Planned Features
+
 * [x] Basic QR matrix generation
-* [ ] Numeric encoding
-* [ ] Alphanumeric encoding
+* [x] Numeric encoding
+* [x] Alphanumeric encoding
 * [x] Byte/text encoding
 * [x] Error correction
 * [x] QR masking
 * [x] Multiple QR versions (1-4)
-* [ ] PNG rendering
-* [ ] SVG rendering
+* [x] PNG rendering
+* [x] SVG rendering
 * [ ] Command-line interface
 * [x] Automated tests
 * [x] QR decoding compatibility tests
@@ -54,6 +57,27 @@ from qr_generator.generator import generate
 matrix = generate("Hello, QR-generator!", error_correction="M")
 print(matrix)
 ```
+
+### Rendering and Export
+
+QR-generator supports rendering completed QR matrices into:
+
+- PNG images
+- SVG vector graphics
+
+Both formats support configurable scaling and quiet-zone dimensions.
+
+Files can be exported directly using the package's rendering functions.
+
+```python
+from qr_generator import generate, save_png, save_svg
+
+matrix = generate("Hello, QR-generator!")
+
+save_png(matrix, "hello.png")
+save_svg(matrix, "hello.svg")
+```
+
 
 ## 📚 Why?
 
