@@ -724,3 +724,96 @@ def test_interactive_rejects_positional_data(monkeypatch):
         cli.main()
 
     assert exc.value.code == 2
+
+
+def test_interactive_preserves_leading_and_trailing_whitespace(
+    monkeypatch,
+):
+    expected_data = "  preserve these spaces  "
+    responses = iter([
+        expected_data,
+        "M",
+        "3",
+        "3",
+        "4",
+    ])
+    calls = {}
+    matrix = SimpleNamespace(size=21)
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+    monkeypatch.setattr(
+        cli,
+        "generate",
+        lambda data, error_correction, mode: (
+            calls.update(data=data) or matrix
+        ),
+    )
+    monkeypatch.setattr(
+        cli,
+        "render_terminal",
+        lambda matrix_arg, quiet_zone: "MOCK QR",
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        ["qr-generator", "--interactive"],
+    )
+
+    result = cli.main()
+
+    assert result == 0
+    assert calls["data"] == expected_data
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["--scale", "12"],
+        ["--output", "custom.png"],
+        ["--error-correction", "H"],
+        ["--mode", "numeric"],
+        ["--quiet-zone", "6"],
+        ["--terminal"],
+    ],
+)
+def test_interactive_rejects_command_line_generation_options(
+    monkeypatch,
+    arguments,
+):
+    monkeypatch.setattr(
+        "sys.argv",
+        ["qr-generator", "--interactive", *arguments],
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+
+    assert exc.value.code == 2
+
+
+def test_interactive_output_extension_must_match_format(monkeypatch):
+    responses = iter([
+        "Hello",
+        "M",
+        "3",
+        "2",
+        "wrong-format.png",
+        "",
+        "",
+    ])
+
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next(responses),
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        ["qr-generator", "--interactive"],
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+
+    assert exc.value.code == 2
