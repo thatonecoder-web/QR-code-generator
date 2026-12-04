@@ -1,4 +1,3 @@
-
 """QR-generator, experimental QR code generator."""
 
 from .matrix import QRMatrix
@@ -11,7 +10,7 @@ from .renderer import (
     save_svg,
 )
 
-__version__ = "0.1.8.3"
+__version__ = "0.1.9.5"
 
 __all__ = [
     "__version__",
