@@ -1,4 +1,4 @@
-from qr_generator.generator import generate
+from qr_generator import generate
 
 
 def main() -> None:
