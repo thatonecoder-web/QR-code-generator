@@ -5,6 +5,7 @@ All notable project changes are documented here.
 ## Unreleased — target v0.2.0
 
 ### Planned
+
 - Add an interactive CLI workflow for entering data and selecting error correction, encoding mode, and output format.
 - Add prompt validation, defaults, and graceful cancellation handling.
 - Expand CLI tests and documentation for interactive use.
@@ -12,6 +13,7 @@ All notable project changes are documented here.
 ## v0.1.9.5 — CLI and Terminal Output
 
 ### Added
+
 - PNG rendering using Python's standard library.
 - SVG rendering.
 - Terminal QR rendering using block characters.
@@ -26,6 +28,7 @@ All notable project changes are documented here.
 - Renderer and CLI tests with expanded regression coverage.
 
 ### Notes
+
 - The package version is `0.1.9.5` in both project metadata and the public package API.
 - Integration tests include an internal decoder that verifies generated matrices by decoding their payloads back to the original text. This is round-trip test coverage, not independent phone-camera validation.
 
