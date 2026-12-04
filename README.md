@@ -2,15 +2,15 @@
 
 A QR Code generator built from scratch in Python.
 
-QR-generator is a learning-focused implementation of the QR Code standard. It builds QR symbols without relying on an external QR-generation library, covering the process from data encoding and Reed-Solomon error correction to matrix construction, masking, and image rendering.
+QR-generator is a learning-focused implementation of the QR Code standard. It builds QR symbols without relying on an external QR-generation library, covering the process from data encoding and Reed-Solomon error correction to matrix construction, masking, and rendering.
 
 ## Project status
 
-**Backend implementation: feature-complete for the currently supported scope.**
+**Current development version: `0.1.9.5`.**
 
-The generator currently supports QR Code Versions 1–4, all four error-correction levels, three data-encoding modes, and PNG/SVG rendering. The command-line interface is planned for **v0.2.0**.
+The backend supports QR Code Versions 1–4, all four error-correction levels, and three data-encoding modes. Completed QR matrices can be rendered as PNG, SVG, or terminal output. The command-line interface supports direct generation, configurable encoding and error-correction options, image export, and terminal previews.
 
-The project is still evolving. Support for additional QR versions, features, and interfaces may be added in future releases.
+Interactive CLI prompts are planned for **v0.2.0**. The project is still evolving, and support for additional QR versions, features, and interfaces may be added in future versions.
 
 ## Features
 
@@ -24,11 +24,14 @@ The project is still evolving. Support for additional QR versions, features, and
 - [x] Format information
 - [x] All eight QR masking patterns
 - [x] Automatic mask selection using penalty scoring
-- [x] PNG rendering
-- [x] SVG rendering
-- [x] Configurable rendering scale and quiet zone
+- [x] PNG rendering and file export
+- [x] SVG rendering and file export
+- [x] Terminal QR rendering and preview
+- [x] Configurable image scale and quiet-zone dimensions
+- [x] Command-line interface for QR generation
+- [x] CLI options for error correction, encoding mode, scale, and quiet zone
 - [x] Automated unit and integration tests
-- [ ] Command-line interface (planned for v0.2.0)
+- [ ] Interactive CLI mode (planned for v0.2.0)
 - [ ] Web interface (planned for v0.3.0)
 
 ## Installation
@@ -39,7 +42,7 @@ Clone the repository, then install the project and its development dependencies:
 python -m pip install -e ".[dev]"
 ```
 
-The project requires **Python 3.11 or later**.
+The project requires **Python 3.11 or later**. Installing the package also makes the `qr-generator` command available in the active environment.
 
 ## Quick start
 
@@ -82,21 +85,82 @@ Available levels are `L`, `M`, `Q`, and `H`. Higher levels provide more error-co
 
 ### Rendering and export
 
-Completed matrices can be rendered as PNG bytes or SVG text, or saved directly to files:
+Completed matrices can be rendered as PNG bytes, SVG text, or terminal text, or saved directly to files:
 
 ```python
-from qr_generator import generate, render_png, render_svg, save_png, save_svg
+from qr_generator import (
+    generate,
+    render_png,
+    render_svg,
+    render_terminal,
+    save_png,
+    save_svg,
+)
 
 matrix = generate("https://example.com")
 
 png_data = render_png(matrix, scale=10, quiet_zone=4)
 svg_text = render_svg(matrix, scale=10, quiet_zone=4)
+terminal_text = render_terminal(matrix, quiet_zone=4)
 
 save_png(matrix, "hello.png", scale=10, quiet_zone=4)
 save_svg(matrix, "hello.svg", scale=10, quiet_zone=4)
+
+print(terminal_text)
 ```
 
-Both renderers support configurable module scaling and quiet-zone dimensions. The default quiet zone is four modules.
+PNG and SVG rendering support configurable module scaling and quiet-zone dimensions. The default quiet zone is four modules. Terminal rendering uses block characters and supports a configurable quiet zone.
+
+## Command-line usage
+
+After installation, generate a QR code by passing the text or URL as the positional argument:
+
+```bash
+qr-generator "Hello, QR-generator!"
+```
+
+By default, the command saves a PNG file named `qrcode.png`.
+
+Choose an output path and format with `-o` or `--output`:
+
+```bash
+qr-generator "https://example.com" -o example.svg
+qr-generator "Hello" -o hello.png
+```
+
+Configure error correction, encoding mode, image scale, and quiet-zone width:
+
+```bash
+qr-generator "123456789" -e H -m numeric -s 12 -q 4 -o numeric.png
+```
+
+Display the QR code directly in the terminal without saving an image:
+
+```bash
+qr-generator "Hello, terminal!" --terminal
+```
+
+Terminal preview can also be combined with PNG or SVG export:
+
+```bash
+qr-generator "https://example.com" --terminal -o example.png
+qr-generator "https://example.com" --terminal -o example.svg
+```
+
+### CLI options
+
+| Option | Description |
+|---|---|
+| `data` | Text or URL to encode |
+| `-o, --output` | Output image path; defaults to `qrcode.png` when saving |
+| `-e, --error-correction` | Error-correction level: `L`, `M`, `Q`, or `H` (default: `M`) |
+| `-m, --mode` | Encoding mode: `numeric`, `alphanumeric`, or `byte` (default: `byte`) |
+| `-s, --scale` | Pixels per module for PNG/SVG output (default: `10`) |
+| `-q, --quiet-zone` | Quiet-zone width in modules (default: `4`) |
+| `--terminal` | Display a terminal preview; combine with `-o` to also save an image |
+| `-h, --help` | Display CLI help |
+
+The output extension must be `.png` or `.svg` when saving to a file. Using `--terminal` without `-o` displays the QR code without creating an image file.
 
 ## Supported scope
 
@@ -130,8 +194,8 @@ python generator/examples/basic.py
 
 | Version | Focus |
 |---|---|
-| **v0.1.9** | Backend stabilization, public API and documentation cleanup, release checks |
-| **v0.2.0** | Command-line interface and terminal QR preview |
+| **v0.1.9.5 (current)** | Backend, public API, PNG/SVG rendering, CLI generation, and terminal preview |
+| **v0.2.0** | Interactive CLI mode, prompt validation, and usability improvements |
 | **v0.3.0** | Web interface, live preview, and image downloads |
 
 ## Why build this?
