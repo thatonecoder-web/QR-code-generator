@@ -150,7 +150,7 @@ qr-generator "https://example.com" --terminal -o example.svg
 ### CLI options
 
 | Option | Description |
-|---|---|
+| --- | --- |
 | `data` | Text or URL to encode |
 | `-o, --output` | Output image path; defaults to `qrcode.png` when saving |
 | `-e, --error-correction` | Error-correction level: `L`, `M`, `Q`, or `H` (default: `M`) |
@@ -193,7 +193,7 @@ python generator/examples/basic.py
 ## Development roadmap
 
 | Version | Focus |
-|---|---|
+| --- | --- |
 | **v0.1.9.5 (current)** | Backend, public API, PNG/SVG rendering, CLI generation, and terminal preview |
 | **v0.2.0** | Interactive CLI mode, prompt validation, and usability improvements |
 | **v0.3.0** | Web interface, live preview, and image downloads |
