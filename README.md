@@ -1,94 +1,150 @@
 # QR-generator
 
-A QR code generator built from scratch in Python.
+A QR Code generator built from scratch in Python.
 
-QR-generator is a learning-focused implementation of the QR Code standard, built without relying on external QR-generation libraries. The goal is to understand how QR codes work internally, from data encoding and error correction to matrix construction and rendering.
+QR-generator is a learning-focused implementation of the QR Code standard. It builds QR symbols without relying on an external QR-generation library, covering the process from data encoding and Reed-Solomon error correction to matrix construction, masking, and image rendering.
 
-## 🚧 Status
+## Project status
 
-**Early development**
+**Backend implementation: feature-complete for the currently supported scope.**
 
-The project is currently being built incrementally, with features being added and tested as development progresses.
+The generator currently supports QR Code Versions 1–4, all four error-correction levels, three data-encoding modes, and PNG/SVG rendering. The command-line interface is planned for **v0.2.0**.
 
-## 🎯 Goals
+The project is still evolving. Support for additional QR versions, features, and interfaces may be added in future releases.
 
-* Implement QR encoding from scratch
-* Support multiple QR data modes
-* Implement error correction
-* Generate and apply QR masking patterns
-* Construct valid QR matrices
-* Render QR codes as images and/or SVG
-* Provide a simple command-line interface
-* Build a comprehensive test suite
+## Features
 
-## 🛠️ Planned Features
+- [x] Numeric, alphanumeric, and byte-mode encoding
+- [x] QR Code Versions 1–4
+- [x] Automatic version selection
+- [x] Error-correction levels L, M, Q, and H
+- [x] Reed-Solomon error correction
+- [x] Data and error-correction codeword interleaving
+- [x] Finder, separator, timing, and alignment patterns
+- [x] Format information
+- [x] All eight QR masking patterns
+- [x] Automatic mask selection using penalty scoring
+- [x] PNG rendering
+- [x] SVG rendering
+- [x] Configurable rendering scale and quiet zone
+- [x] Automated unit and integration tests
+- [ ] Command-line interface (planned for v0.2.0)
+- [ ] Web interface (planned for v0.3.0)
 
+## Installation
 
-## 🛠️ Planned Features
+Clone the repository, then install the project and its development dependencies:
 
-* [x] Basic QR matrix generation
-* [x] Numeric encoding
-* [x] Alphanumeric encoding
-* [x] Byte/text encoding
-* [x] Error correction
-* [x] QR masking
-* [x] Multiple QR versions (1-4)
-* [x] PNG rendering
-* [x] SVG rendering
-* [ ] Command-line interface
-* [x] Automated tests
-* [x] QR decoding compatibility tests
+```bash
+python -m pip install -e ".[dev]"
+```
 
-## ✅ Current Capabilities
+The project requires **Python 3.11 or later**.
 
-QR-generator can now produce complete, scannable QR Code symbols end to end:
+## Quick start
 
-* Byte-mode data encoding with terminator and padding
-* Versions 1-4, with automatic version selection based on data length
-* All four error-correction levels (L, M, Q, H)
-* Reed-Solomon error correction with codeword interleaving
-* Finder, separator, timing, and alignment patterns
-* Format information (BCH-encoded, both copies)
-* All 8 masking patterns with automatic penalty-based best-mask selection
+Generate and print a QR matrix:
 
 ```python
-from qr_generator.generator import generate
+from qr_generator import generate
 
 matrix = generate("Hello, QR-generator!", error_correction="M")
 print(matrix)
 ```
 
-### Rendering and Export
+The generator selects the smallest supported QR version that can contain the input for the selected error-correction level.
 
-QR-generator supports rendering completed QR matrices into:
+### Encoding modes
 
-- PNG images
-- SVG vector graphics
-
-Both formats support configurable scaling and quiet-zone dimensions.
-
-Files can be exported directly using the package's rendering functions.
+The generator supports three encoding modes:
 
 ```python
-from qr_generator import generate, save_png, save_svg
+from qr_generator import generate
 
-matrix = generate("Hello, QR-generator!")
-
-save_png(matrix, "hello.png")
-save_svg(matrix, "hello.svg")
+numeric = generate("0123456789", mode="numeric")
+alphanumeric = generate("HELLO WORLD", mode="alphanumeric")
+byte = generate("Hello, QR-generator!", mode="byte")
 ```
 
+The default mode is `byte`. Select a mode that can represent the supplied data.
 
-## 📚 Why?
+### Error correction
 
-Most QR-code libraries make generating a QR code as simple as calling one function.
+Choose one of the four standard QR error-correction levels:
 
-That's useful, but it doesn't explain what is actually happening underneath.
+```python
+from qr_generator import generate
 
-QR-generator is an attempt to build that process from the ground up and learn the algorithms, mathematics, and data structures involved along the way.
+matrix = generate("Hello, QR-generator!", error_correction="H")
+```
 
-## 🧪 Development
+Available levels are `L`, `M`, `Q`, and `H`. Higher levels provide more error-correction capacity but leave less room for data.
 
-QR-generator is written in **Python** and developed incrementally using versioned releases.
+### Rendering and export
 
-The project follows a test-driven approach where practical, with each major feature being verified as development progresses.
+Completed matrices can be rendered as PNG bytes or SVG text, or saved directly to files:
+
+```python
+from qr_generator import generate, render_png, render_svg, save_png, save_svg
+
+matrix = generate("https://example.com")
+
+png_data = render_png(matrix, scale=10, quiet_zone=4)
+svg_text = render_svg(matrix, scale=10, quiet_zone=4)
+
+save_png(matrix, "hello.png", scale=10, quiet_zone=4)
+save_svg(matrix, "hello.svg", scale=10, quiet_zone=4)
+```
+
+Both renderers support configurable module scaling and quiet-zone dimensions. The default quiet zone is four modules.
+
+## Supported scope
+
+This implementation currently supports QR Code Versions 1–4. It is not yet a full implementation of every QR Code version or feature in the standard.
+
+The automated integration tests include an internal decoder that reads generated matrices back into their original payloads. These round-trip tests help verify the encoding, placement, masking, and error-correction pipeline. They are not a substitute for validation with independent QR-decoding software or physical-device camera testing.
+
+## Running tests
+
+Install the development dependencies, then run:
+
+```bash
+python -m pytest
+```
+
+Tests are located in `generator/tests/`. The package source is located in `generator/src/qr_generator/`.
+
+## Example
+
+A basic generation example is available at:
+
+`generator/examples/basic.py`
+
+After installing the package, run it from the repository root:
+
+```bash
+python generator/examples/basic.py
+```
+
+## Development roadmap
+
+| Version | Focus |
+|---|---|
+| **v0.1.9** | Backend stabilization, public API and documentation cleanup, release checks |
+| **v0.2.0** | Command-line interface and terminal QR preview |
+| **v0.3.0** | Web interface, live preview, and image downloads |
+
+## Why build this?
+
+Most QR Code libraries make generation a one-line operation. That's convenient, but it can hide the algorithms and structures that make a QR Code work.
+
+QR-generator is an effort to implement those pieces from the ground up and explore the mathematics, encoding rules, and data structures behind QR Codes.
+
+## Technology
+
+- **Language:** Python
+- **Build system:** setuptools
+- **Testing:** pytest
+- **Runtime dependencies:** Python standard library
+
+See [CHANGELOG.md](CHANGELOG.md) for the project history.
