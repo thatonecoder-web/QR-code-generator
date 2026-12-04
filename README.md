@@ -8,9 +8,9 @@ QR-generator is a learning-focused implementation of the QR Code standard. It bu
 
 **Current development version: `0.1.9.5`.**
 
-The backend supports QR Code Versions 1–4, all four error-correction levels, and three data-encoding modes. Completed QR matrices can be rendered as PNG, SVG, or terminal output. The command-line interface supports direct generation, configurable encoding and error-correction options, image export, and terminal previews.
+The backend supports QR Code Versions 1–4, all four error-correction levels, and three data-encoding modes. Completed QR matrices can be rendered as PNG, SVG, or terminal output. The command-line interface supports direct generation, guided interactive generation, configurable encoding and error-correction options, image export, and terminal previews.
 
-Interactive CLI prompts are planned for **v0.2.0**. The project is still evolving, and support for additional QR versions, features, and interfaces may be added in future versions.
+The interactive CLI implementation is complete on the v0.2.0 development branch. The current package version remains **0.1.9.5** until the v0.2.0 release is finalized. The project is still evolving, and support for additional QR versions, features, and interfaces may be added in future versions.
 
 ## Features
 
@@ -30,8 +30,8 @@ Interactive CLI prompts are planned for **v0.2.0**. The project is still evolvin
 - [x] Configurable image scale and quiet-zone dimensions
 - [x] Command-line interface for QR generation
 - [x] CLI options for error correction, encoding mode, scale, and quiet zone
+- [x] Interactive CLI mode with validated prompts, defaults, and cancellation handling
 - [x] Automated unit and integration tests
-- [ ] Interactive CLI mode (planned for v0.2.0)
 - [ ] Web interface (planned for v0.3.0)
 
 ## Installation
@@ -147,6 +147,27 @@ qr-generator "https://example.com" --terminal -o example.png
 qr-generator "https://example.com" --terminal -o example.svg
 ```
 
+### Interactive mode
+
+Launch the guided workflow explicitly:
+
+```bash
+qr-generator --interactive
+```
+
+Running `qr-generator` without positional data also launches interactive mode. The prompts let you choose:
+
+1. The text or URL to encode.
+2. The error-correction level (`L`, `M`, `Q`, or `H`).
+3. The encoding mode (numeric, alphanumeric, or byte).
+4. The output format (PNG, SVG, or terminal preview).
+5. The output filename and image scale when saving PNG or SVG.
+6. The quiet-zone width.
+
+Press Enter to accept a displayed default. Invalid choices and numeric values are rejected and prompted again. Ctrl+C or end-of-input cancels the session cleanly. The input payload is preserved exactly, including leading and trailing spaces; whitespace-only input is rejected.
+
+Interactive mode is a separate guided workflow. Do not combine `--interactive` (or an omitted positional data argument) with direct-generation options such as `--output`, `--mode`, or `--scale`. Choose those options in the prompts instead. The selected PNG or SVG format must match the output filename extension.
+
 ### CLI options
 
 | Option | Description |
@@ -158,9 +179,10 @@ qr-generator "https://example.com" --terminal -o example.svg
 | `-s, --scale` | Pixels per module for PNG/SVG output (default: `10`) |
 | `-q, --quiet-zone` | Quiet-zone width in modules (default: `4`) |
 | `--terminal` | Display a terminal preview; combine with `-o` to also save an image |
+| `-i, --interactive` | Launch guided interactive mode |
 | `-h, --help` | Display CLI help |
 
-The output extension must be `.png` or `.svg` when saving to a file. Using `--terminal` without `-o` displays the QR code without creating an image file.
+The output extension must be `.png` or `.svg` when saving to a file. Using `--terminal` without `-o` displays the QR code without creating an image file. If the positional data argument is omitted, the CLI starts interactive mode.
 
 ## Supported scope
 
@@ -195,7 +217,7 @@ python generator/examples/basic.py
 | Version | Focus |
 | --- | --- |
 | **v0.1.9.5 (current)** | Backend, public API, PNG/SVG rendering, CLI generation, and terminal preview |
-| **v0.2.0** | Interactive CLI mode, prompt validation, and usability improvements |
+| **v0.2.0 (in development)** | Interactive CLI mode, prompt validation, and usability improvements; implementation complete, release verification pending |
 | **v0.3.0** | Web interface, live preview, and image downloads |
 
 ## Why build this?
