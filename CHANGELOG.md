@@ -2,19 +2,31 @@
 
 All notable project changes are documented here.
 
-## Unreleased — target v0.1.9
+## Unreleased — target v0.2.0
+
+### Planned
+- Add an interactive CLI workflow for entering data and selecting error correction, encoding mode, and output format.
+- Add prompt validation, defaults, and graceful cancellation handling.
+- Expand CLI tests and documentation for interactive use.
+
+## v0.1.9.5 — CLI and Terminal Output
 
 ### Added
 - PNG rendering using Python's standard library.
 - SVG rendering.
+- Terminal QR rendering using block characters.
 - Configurable rendering scale and quiet-zone dimensions.
 - PNG and SVG file-export functions.
-- Validation for incomplete matrices and invalid rendering parameters.
 - Public package exports for QRMatrix, QR generation, and rendering functions.
-- Renderer tests and expanded regression coverage.
+- Command-line interface available through the `qr-generator` command.
+- CLI options for input data, output path, error-correction level, encoding mode, scale, and quiet-zone width.
+- Terminal-only QR preview through the `--terminal` option.
+- Combined terminal preview and PNG/SVG file export.
+- Validation for incomplete matrices, invalid rendering parameters, and invalid CLI arguments.
+- Renderer and CLI tests with expanded regression coverage.
 
 ### Notes
-- The package metadata currently identifies the version as `0.1.8.3`. The version should be updated consistently in the package configuration and package API when v0.1.9 is ready for release.
+- The package version is `0.1.9.5` in both project metadata and the public package API.
 - Integration tests include an internal decoder that verifies generated matrices by decoding their payloads back to the original text. This is round-trip test coverage, not independent phone-camera validation.
 
 ## v0.1.8 — Complete QR Generation Pipeline
