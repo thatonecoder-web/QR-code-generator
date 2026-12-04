@@ -1,4 +1,3 @@
-
 """Tests for QR code rendering and export functionality."""
 
 import struct
@@ -11,6 +10,7 @@ from qr_generator.renderer import (
     PNG_SIGNATURE,
     render_png,
     render_svg,
+    render_terminal,
     save_png,
     save_svg,
 )
@@ -208,3 +208,61 @@ def test_render_png_rejects_invalid_quiet_zone(
 ):
     with pytest.raises(ValueError):
         render_png(sample_matrix, quiet_zone=quiet_zone)
+
+def test_render_terminal():
+    """Render a complete matrix as terminal output."""
+    matrix = QRMatrix(2)
+    matrix.set(0, 0, True)
+    matrix.set(0, 1, False)
+    matrix.set(1, 0, False)
+    matrix.set(1, 1, True)
+
+    result = render_terminal(matrix, quiet_zone=0)
+
+    assert result == "██  \n  ██"
+
+
+def test_render_terminal_with_quiet_zone():
+    """Include the requested quiet zone around the QR code."""
+    matrix = QRMatrix(2)
+    matrix.set(0, 0, True)
+    matrix.set(0, 1, False)
+    matrix.set(1, 0, False)
+    matrix.set(1, 1, True)
+
+    result = render_terminal(matrix, quiet_zone=1)
+    rows = result.splitlines()
+
+    assert len(rows) == 4
+    assert all(len(row) == 8 for row in rows)
+    assert rows[0] == " " * 8
+    assert rows[1] == "  ██    "
+    assert rows[2] == "    ██  "
+    assert rows[3] == " " * 8
+
+
+@pytest.mark.parametrize("quiet_zone", [-1, 1.5, True])
+def test_render_terminal_rejects_invalid_quiet_zone(quiet_zone):
+    """Reject invalid quiet-zone values."""
+    matrix = QRMatrix(2)
+    matrix.set(0, 0, True)
+    matrix.set(0, 1, False)
+    matrix.set(1, 0, False)
+    matrix.set(1, 1, True)
+
+    with pytest.raises(ValueError):
+        render_terminal(matrix, quiet_zone=quiet_zone)
+
+
+def test_render_terminal_rejects_non_matrix():
+    """Reject objects that are not QRMatrix instances."""
+    with pytest.raises(TypeError):
+        render_terminal("not a matrix")
+
+
+def test_render_terminal_rejects_incomplete_matrix():
+    """Reject matrices containing unset modules."""
+    matrix = QRMatrix(2)
+
+    with pytest.raises(ValueError, match="incomplete QR matrix"):
+        render_terminal(matrix)

@@ -2,7 +2,6 @@
 """Command-line interface for QR-generator."""
 
 import argparse
-from html import parser # type: ignore
 import sys
 from pathlib import Path
 

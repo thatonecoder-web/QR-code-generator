@@ -1,4 +1,3 @@
-
 """QR code rendering and export functionality."""
 
 import struct
@@ -178,3 +177,28 @@ def save_png(
     """Render and save a QR matrix as a PNG file."""
     png_data = render_png(matrix, scale, quiet_zone)
     Path(path).write_bytes(png_data)
+
+
+def render_terminal(
+    matrix: QRMatrix,
+    quiet_zone: int = 4,
+) -> str:
+    """Render a QR matrix as a block-based terminal string."""
+    grid = _validate_matrix(matrix)
+    _validate_dimensions(1, quiet_zone)
+
+    empty_row = " " * (matrix.size + quiet_zone * 2) * 2
+    output = [empty_row] * quiet_zone
+
+    for row in grid:
+        rendered_row = " " * (quiet_zone * 2)
+
+        for value in row:
+            rendered_row += "██" if value else "  "
+
+        rendered_row += " " * (quiet_zone * 2)
+        output.append(rendered_row)
+
+    output.extend([empty_row] * quiet_zone)
+
+    return "\n".join(output)

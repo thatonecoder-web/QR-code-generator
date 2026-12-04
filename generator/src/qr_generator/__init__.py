@@ -6,6 +6,7 @@ from .generator import generate, generate_for_version
 from .renderer import (
     render_png,
     render_svg,
+    render_terminal,
     save_png,
     save_svg,
 )
@@ -19,6 +20,7 @@ __all__ = [
     "generate_for_version",
     "render_png",
     "render_svg",
+    "render_terminal",
     "save_png",
     "save_svg",
 ]
