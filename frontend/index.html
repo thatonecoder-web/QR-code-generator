@@ -1,14 +1,362 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Generate QR codes with QR-generator.">
-  <title>QR-generator</title>
-  <link rel="stylesheet" href="assets/css/styles.css">
-  <script src="assets/js/app.js" defer></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta
+        name="description"
+        content="Generate customizable QR codes with QR-generator."
+    >
+
+    <meta name="theme-color" content="#ffffff">
+
+    <title>QR-generator | Create QR Codes</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/styles.css') }}"
+    >
+
+    <script
+        src="{{ url_for('static', filename='js/app.js') }}"
+        defer
+    ></script>
 </head>
+
 <body>
-  <!-- Frontend interface will be implemented here. -->
+
+    <header class="site-header">
+        <nav class="navbar" aria-label="Main navigation">
+            <a href="/" class="brand" aria-label="QR-generator home">
+                QR-generator
+            </a>
+
+            <div class="nav-links">
+                <a href="#generator">Generator</a>
+                <a href="#about">About</a>
+            </div>
+        </nav>
+    </header>
+
+
+    <main>
+
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="hero-content">
+                <p class="eyebrow">SIMPLE. CUSTOMIZABLE. OPEN SOURCE.</p>
+
+                <h1 id="hero-title">
+                    Generate QR codes.
+                    <span>Without the hassle.</span>
+                </h1>
+
+                <p class="hero-description">
+                    Create QR codes from text or URLs, customize their
+                    generation settings, and download your result.
+                </p>
+            </div>
+        </section>
+
+
+        <section
+            class="generator-section"
+            id="generator"
+            aria-labelledby="generator-title"
+        >
+
+            <div class="section-heading">
+                <h2 id="generator-title">QR Code Generator</h2>
+
+                <p>
+                    Enter your content and configure your QR code.
+                </p>
+            </div>
+
+
+            <div class="generator-layout">
+
+                <form
+                    id="generator-form"
+                    class="generator-form"
+                    data-api-endpoint="/api/generate"
+                >
+
+                    <div class="form-group">
+                        <label for="qr-data">
+                            Text or URL
+                        </label>
+
+                        <textarea
+                            id="qr-data"
+                            name="data"
+                            placeholder="Enter text or paste a URL..."
+                            rows="5"
+                            required
+                        ></textarea>
+
+                        <p class="field-description">
+                            The content you want to encode into your QR code.
+                        </p>
+
+                        <p
+                            id="character-count"
+                            class="field-description"
+                            aria-live="polite"
+                        >
+                            0 characters
+                        </p>
+                    </div>
+
+
+                    <div class="form-group">
+                        <label for="error-correction">
+                            Error Correction
+                        </label>
+
+                        <select
+                            id="error-correction"
+                            name="error_correction"
+                        >
+                            <option value="L">L - Low</option>
+                            <option value="M" selected>M - Medium</option>
+                            <option value="Q">Q - Quartile</option>
+                            <option value="H">H - High</option>
+                        </select>
+
+                        <p class="field-description">
+                            Controls how much damage the QR code can tolerate.
+                        </p>
+                    </div>
+
+
+                    <div class="form-group">
+                        <label for="encoding-mode">
+                            Encoding Mode
+                        </label>
+
+                        <select id="encoding-mode" name="mode">
+                            <option value="numeric">Numeric</option>
+                            <option value="alphanumeric">Alphanumeric</option>
+                            <option value="byte" selected>Byte</option>
+                        </select>
+
+                        <p class="field-description">
+                            Selects how your input is encoded.
+                        </p>
+                    </div>
+
+
+                    <div class="form-group">
+                        <label for="output-format">
+                            Output Format
+                        </label>
+
+                        <select id="output-format" name="format">
+                            <option value="png" selected>PNG</option>
+                            <option value="svg">SVG</option>
+                        </select>
+
+                        <p class="field-description">
+                            Choose the image format for your QR code.
+                        </p>
+                    </div>
+
+
+                    <div class="form-row">
+
+                        <div class="form-group">
+                            <label for="scale">
+                                Image Scale
+                            </label>
+
+                            <input
+                                type="number"
+                                id="scale"
+                                name="scale"
+                                value="10"
+                                min="1"
+                                step="1"
+                                required
+                            >
+
+                            <p class="field-description">
+                                Pixels per module.
+                            </p>
+                        </div>
+
+
+                        <div class="form-group">
+                            <label for="quiet-zone">
+                                Quiet Zone
+                            </label>
+
+                            <input
+                                type="number"
+                                id="quiet-zone"
+                                name="quiet_zone"
+                                value="4"
+                                min="0"
+                                step="1"
+                                required
+                            >
+
+                            <p class="field-description">
+                                Border width in modules.
+                            </p>
+                        </div>
+
+                    </div>
+
+
+                    <div class="form-actions">
+
+                        <button
+                            type="submit"
+                            id="generate-button"
+                            class="generate-button"
+                        >
+                            Generate QR Code
+                        </button>
+
+                        <button
+                            type="button"
+                            id="clear-button"
+                            class="clear-button"
+                        >
+                            Clear
+                        </button>
+
+                    </div>
+
+
+                    <p
+                        id="form-status"
+                        class="form-status"
+                        role="status"
+                        aria-live="polite"
+                    ></p>
+
+                </form>
+
+
+                <section
+                    class="result-panel"
+                    aria-labelledby="result-title"
+                >
+
+                    <h3 id="result-title">Your QR Code</h3>
+
+                    <div
+                        id="qr-preview-container"
+                        class="qr-preview-container"
+                    >
+
+                        <div
+                            id="qr-placeholder"
+                            class="qr-placeholder"
+                        >
+                            <p>Your QR code will appear here.</p>
+                        </div>
+
+                        <img
+                            id="qr-preview"
+                            class="qr-preview"
+                            alt="Generated QR code preview"
+                            hidden
+                        >
+
+                    </div>
+
+
+                    <div
+                        id="qr-result-details"
+                        class="qr-result-details"
+                        hidden
+                    >
+                        <p>
+                            <strong>Dimensions:</strong>
+                            <span id="qr-dimensions">-</span>
+                        </p>
+
+                        <p>
+                            <strong>Format:</strong>
+                            <span id="qr-format">-</span>
+                        </p>
+                    </div>
+
+
+                    <a
+                        id="download-button"
+                        class="download-button"
+                        href="#"
+                        download
+                        hidden
+                    >
+                        Download QR Code
+                    </a>
+
+
+                    <section
+                        class="history-section"
+                        aria-labelledby="history-title"
+                    >
+
+                        <h4 id="history-title">Recent Generations</h4>
+
+                        <p
+                            id="history-empty"
+                            class="field-description"
+                        >
+                            Your recent QR codes will appear here.
+                        </p>
+
+                        <ul
+                            id="history-list"
+                            class="history-list"
+                        ></ul>
+
+                    </section>
+
+                </section>
+
+            </div>
+
+        </section>
+
+
+        <section
+            class="about-section"
+            id="about"
+            aria-labelledby="about-title"
+        >
+
+            <h2 id="about-title">About QR-generator</h2>
+
+            <p>
+                QR-generator is a Python-based QR code generation project
+                built from scratch. It implements data encoding, error
+                correction, matrix construction, masking, and image rendering.
+            </p>
+
+            <p>
+                The web interface uses the same underlying generation engine
+                as the command-line application.
+            </p>
+
+        </section>
+
+    </main>
+
+
+    <footer class="site-footer">
+        <p>
+            QR-generator
+            <span aria-hidden="true">&middot;</span>
+            Built with Python, HTML, CSS, and JavaScript.
+        </p>
+    </footer>
+
 </body>
 </html>
