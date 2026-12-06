@@ -1,28 +1,54 @@
 # Changelog
 
-All notable project changes are documented here.
+All notable changes to QR-generator are documented here.
 
-## Unreleased — target v0.2.0
+Development milestones and package metadata versions are tracked separately. The package metadata version remains `0.1.9.5` until a formal release is prepared.
+
+## v0.2.1 — API Hardening
 
 ### Added
 
-- Interactive CLI mode, available through `--interactive` or by omitting the positional data argument.
-- Guided selection of error-correction level, encoding mode, and output format.
-- Configurable output filename, image scale, and quiet-zone width in interactive mode.
-- Prompt validation, sensible defaults, and graceful cancellation handling.
-- Regression tests for interactive generation, invalid input, output paths, cancellation, and option conflicts.
-- Documentation for direct and interactive CLI workflows.
+- Standardized JSON API error responses with machine-readable error codes.
+- A 16 KB request-body size limit.
+- Dedicated handling for oversized requests.
+- Strict validation of API input types and rendering settings.
+- Rendering scale limits of 1–50.
+- Quiet-zone limits of 0–20.
+- Expanded Flask API regression tests.
+- Combined pytest discovery for generator and web application tests.
+- An optional Flask dependency group in project metadata.
 
 ### Fixed
 
-- Preserve leading and trailing whitespace in interactive text payloads instead of silently modifying the data before encoding.
-- Reject direct-generation options when interactive mode is active, rather than silently ignoring them.
-- Require interactive output filename extensions to match the selected PNG or SVG format.
-- Validate that the output parent path is a directory before attempting file creation.
+- Reject invalid JSON request structures.
+- Reject non-string and empty input data.
+- Reject invalid rendering settings and incorrect data types.
+- Return HTTP 413 for oversized request bodies.
+- Return HTTP 415 for unsupported request content types.
 
-### Release notes
+### Notes
 
-- The package version remains `0.1.9.5` until v0.2.0 release verification is complete.
+- The Flask application and browser frontend are integrated.
+- The Python package metadata version remains `0.1.9.5`.
+
+## v0.2.0 — Web Integration and Interactive CLI
+
+### Added
+
+- Flask web application.
+- Browser-based frontend.
+- Frontend-to-backend API integration.
+- PNG and SVG downloads through the web interface.
+- Interactive CLI workflow.
+- Guided selection of error-correction level, encoding mode, and output format.
+- Configurable output filename, image scale, and quiet-zone width in interactive mode.
+- Frontend generation history and restore functionality.
+
+### Fixed
+
+- Improved frontend request handling and error feedback.
+- Preserved input payloads in interactive CLI mode.
+- Added validation for interactive settings and output paths.
 
 ## v0.1.9.5 — CLI and Terminal Output
 
@@ -39,12 +65,12 @@ All notable project changes are documented here.
 - Terminal-only QR preview through the `--terminal` option.
 - Combined terminal preview and PNG/SVG file export.
 - Validation for incomplete matrices, invalid rendering parameters, and invalid CLI arguments.
-- Renderer and CLI tests with expanded regression coverage.
+- Renderer and CLI regression tests.
 
 ### Notes
 
-- The package version is `0.1.9.5` in both project metadata and the public package API.
-- Integration tests include an internal decoder that verifies generated matrices by decoding their payloads back to the original text. This is round-trip test coverage, not independent phone-camera validation.
+- Integration tests include an internal decoder that verifies generated matrices by decoding their payloads back to the original text.
+- This round-trip testing is not a replacement for independent QR-scanner validation.
 
 ## v0.1.8 — Complete QR Generation Pipeline
 
@@ -55,18 +81,15 @@ All notable project changes are documented here.
 - Added version-specific matrix construction.
 - Improved reserved-module tracking and validation.
 - Added QR format-information areas.
-- Implemented all 8 QR mask patterns.
+- Implemented all eight QR mask patterns.
 - Added mask application and penalty scoring.
 - Added automatic best-mask selection.
 - Integrated data encoding, error correction, and codeword interleaving.
 - Integrated matrix placement, format information, and masking.
-- Implemented complete end-to-end QR symbol generation.
+- Implemented end-to-end QR symbol generation.
 - Added a unified QR generation API.
 - Added automatic QR version selection.
-- Added configurable error-correction levels.
 - Added internal QR-matrix decoding round-trip tests.
-- Expanded regression and integration test coverage.
-- Updated the basic generation example and project documentation.
 
 ## v0.1.3 — Error Correction
 
@@ -76,22 +99,17 @@ All notable project changes are documented here.
 - Added error-correction codeword generation.
 - Added data and error-correction codeword interleaving.
 - Added tests against known Reed-Solomon results.
-- Updated package version to `0.1.3`.
 
-## v0.1.2 — QR Matrix & Data Placement
+## v0.1.2 — QR Matrix and Data Placement
 
 - Added QR matrix initialization and sizing logic.
-- Added QR Version 1 matrix support (21×21).
+- Added QR Version 1 matrix support.
 - Added reserved-module tracking.
 - Added finder pattern generation.
 - Added timing pattern generation.
 - Implemented data-bit placement into the QR matrix.
 - Added automatic placement direction and zigzag traversal.
 - Added matrix validation for occupied and reserved modules.
-- Added unit tests for finder patterns, timing patterns, and data placement.
-- Updated the basic example to display the generated QR matrix.
-- Updated package version to `0.1.2`.
-- Updated project documentation for QR matrix construction.
 
 ## v0.1.1 — Basic QR Data Encoding
 
@@ -99,20 +117,15 @@ All notable project changes are documented here.
 - Added the byte-mode indicator to encoded data.
 - Added character count encoding.
 - Added conversion of input bytes into QR-compatible bitstreams.
-- Updated encoder tests for QR-specific bitstream output.
-- Updated the basic example to display the encoded bitstream and bit length.
-- Updated package version to `0.1.1`.
-- Updated project metadata and documentation for the encoding layer.
 
 ## v0.1.0 — Project Foundation
 
 - Created the initial QR-generator repository structure.
 - Added Python package configuration using `pyproject.toml`.
 - Created the `qr_generator` package with version tracking.
-- Added basic text-to-byte encoding in `encoder.py`.
-- Implemented the initial `QRMatrix` class with configurable matrix sizing and get/set operations.
-- Added initial unit tests for encoding and matrix functionality.
+- Added basic text-to-byte encoding.
+- Implemented the initial `QRMatrix` class.
+- Added initial unit tests.
 - Added the basic example script.
 - Added `.gitignore` and development dependencies.
-- Added README documentation.
 - Added the MIT License.
