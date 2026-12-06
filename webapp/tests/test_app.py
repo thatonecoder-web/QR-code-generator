@@ -234,3 +234,119 @@ def test_generate_rejects_boolean_scale(client, valid_payload):
 
     assert response.status_code == 400
     assert "error" in response.json
+
+
+@pytest.mark.parametrize(
+    "invalid_data",
+    [
+        123,
+        None,
+        ["hello"],
+        {"text": "hello"},
+        True,
+    ],
+)
+def test_generate_rejects_non_string_data(client, valid_payload, invalid_data):
+    """The API should reject data that isn't a string."""
+    valid_payload["data"] = invalid_data
+
+    response = client.post("/api/generate", json=valid_payload)
+
+    assert response.status_code == 400
+    assert response.json["code"] == "invalid_data"
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_value", "expected_code"),
+    [
+        ("error_correction", 123, "invalid_error_correction"),
+        ("error_correction", None, "invalid_error_correction"),
+        ("error_correction", [], "invalid_error_correction"),
+        ("mode", 123, "invalid_mode"),
+        ("mode", None, "invalid_mode"),
+        ("mode", [], "invalid_mode"),
+        ("format", 123, "invalid_format"),
+        ("format", None, "invalid_format"),
+        ("format", [], "invalid_format"),
+    ],
+)
+def test_generate_rejects_invalid_setting_types(
+    client,
+    valid_payload,
+    field,
+    invalid_value,
+    expected_code,
+):
+    """The API should reject settings with unexpected data types."""
+    valid_payload[field] = invalid_value
+
+    response = client.post("/api/generate", json=valid_payload)
+
+    assert response.status_code == 400
+    assert response.is_json
+    assert response.json["code"] == expected_code
+
+
+def test_generate_rejects_oversized_input(client, valid_payload):
+    """The API should reject data exceeding the generator's capacity."""
+    valid_payload["data"] = "A" * 10000
+
+    response = client.post("/api/generate", json=valid_payload)
+
+    assert response.status_code == 400
+    assert response.is_json
+    assert response.json["code"] == "generation_failed"
+
+
+def test_generate_accepts_minimum_scale_and_quiet_zone(client, valid_payload):
+    """The API should accept the minimum valid rendering settings."""
+    valid_payload["scale"] = 1
+    valid_payload["quiet_zone"] = 0
+
+    response = client.post("/api/generate", json=valid_payload)
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/png"
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected_code"),
+    [
+        ("scale", 51, "invalid_scale"),
+        ("scale", 1000, "invalid_scale"),
+        ("quiet_zone", 21, "invalid_quiet_zone"),
+        ("quiet_zone", 1000, "invalid_quiet_zone"),
+    ],
+)
+def test_generate_rejects_excessive_rendering_settings(
+    client,
+    valid_payload,
+    field,
+    value,
+    expected_code,
+):
+    """The API should reject excessive rendering settings."""
+    valid_payload[field] = value
+
+    response = client.post("/api/generate", json=valid_payload)
+
+    assert response.status_code == 400
+    assert response.json["code"] == expected_code
+
+
+def test_generate_rejects_oversized_request_body(client):
+    """The API should reject request bodies exceeding 16 KB."""
+    oversized_body = (
+        b'{"data":"' + b"A" * 20000 + b'"}'
+    )
+
+    response = client.post(
+        "/api/generate",
+        data=oversized_body,
+        content_type="application/json",
+    )
+
+    assert response.status_code == 413
+    assert response.is_json
+    assert response.json["code"] == "request_too_large"
+    assert "error" in response.json

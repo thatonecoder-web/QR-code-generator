@@ -34,4 +34,7 @@ where = ["generator/src"]
 
 [tool.pytest.ini_options]
 pythonpath = ["generator/src"]
-testpaths = ["generator/tests"]
+testpaths = [
+    "generator/tests",
+    "webapp/tests"
+]
