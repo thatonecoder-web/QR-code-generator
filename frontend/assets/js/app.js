@@ -7,6 +7,7 @@
 const form = document.getElementById("generator-form");
 const generateButton = document.getElementById("generate-button");
 const clearButton = document.getElementById("clear-button");
+const clearHistoryButton = document.getElementById("clear-history-button");
 const statusMessage = document.getElementById("form-status");
 
 const dataInput = document.getElementById("qr-data");
@@ -28,10 +29,13 @@ const historyEmpty = document.getElementById("history-empty");
 // ==========================================
 
 const MAX_HISTORY = 5;
+const REQUEST_TIMEOUT = 20000;
 
 let currentImageUrl = null;
 let generationHistory = [];
 let isGenerating = false;
+
+const imageUrls = new Set();
 
 // ==========================================
 // FORM SUBMISSION
@@ -66,13 +70,28 @@ form.addEventListener("submit", async (event) => {
     setLoading(true);
     setStatus("Generating your QR code...", "loading");
 
+    const controller = new AbortController();
+
+    const timeoutId = setTimeout(() => {
+        controller.abort();
+    }, REQUEST_TIMEOUT);
+
+    let imageUrl = null;
+
     try {
-        const response = await fetch(form.dataset.apiEndpoint, {
+        const endpoint = form.dataset.apiEndpoint;
+
+        if (!endpoint) {
+            throw new Error("The API endpoint is not configured.");
+        }
+
+        const response = await fetch(endpoint, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(payload),
+            signal: controller.signal
         });
 
         if (!response.ok) {
@@ -80,27 +99,62 @@ form.addEventListener("submit", async (event) => {
 
             try {
                 const errorData = await response.json();
-                errorMessage = errorData.error || errorMessage;
+
+                if (
+                    errorData &&
+                    typeof errorData.error === "string"
+                ) {
+                    errorMessage = errorData.error;
+                }
             } catch {
-                // Keep the default error message if the response
-                // doesn't contain valid JSON.
+                // Keep the default error message.
             }
 
             throw new Error(errorMessage);
         }
 
-        const imageBlob = await response.blob();
-        const imageUrl = URL.createObjectURL(imageBlob);
+        // Validate the response content type.
+        const expectedMimeType = payload.format === "svg"
+            ? "image/svg+xml"
+            : "image/png";
 
-        const matrixSize = response.headers.get("X-QR-Matrix-Size");
-        const outputSize = response.headers.get("X-QR-Output-Size");
-        const outputFormat = response.headers.get("X-QR-Format");
+        const actualMimeType = response.headers
+            .get("Content-Type")
+            ?.split(";")[0]
+            .trim()
+            .toLowerCase();
+
+        if (actualMimeType !== expectedMimeType) {
+            throw new Error(
+                "The server returned an unexpected image format."
+            );
+        }
+
+        const imageBlob = await response.blob();
+
+        if (!imageBlob.size) {
+            throw new Error("The server returned an empty image.");
+        }
+
+        imageUrl = createTrackedObjectURL(imageBlob);
+
+        // Validate that the browser can actually load the image.
+        await validateImage(imageUrl);
+
+        const matrixSize = readPositiveInteger(
+            response.headers.get("X-QR-Matrix-Size")
+        );
+
+        const outputSize = readPositiveInteger(
+            response.headers.get("X-QR-Output-Size")
+        );
 
         const result = {
+            id: createResultId(),
             imageUrl,
             data,
             mode: payload.mode,
-            format: outputFormat || payload.format,
+            format: payload.format,
             errorCorrection: payload.error_correction,
             scale: payload.scale,
             quietZone: payload.quiet_zone,
@@ -109,21 +163,133 @@ form.addEventListener("submit", async (event) => {
             createdAt: new Date()
         };
 
-        addToHistory(result);
+        generationHistory.unshift(result);
+
+        if (generationHistory.length > MAX_HISTORY) {
+            generationHistory.pop();
+        }
+
         displayResult(result);
+        renderHistory();
+        releaseUnusedImageUrls();
 
         setStatus("QR code generated successfully!", "success");
 
     } catch (error) {
-        setStatus(
-            error.message || "Something went wrong.",
-            "error"
-        );
+        if (imageUrl) {
+            revokeImageUrl(imageUrl);
+        }
+
+        if (error.name === "AbortError") {
+            setStatus(
+                "The request timed out. Please try again.",
+                "error"
+            );
+        } else if (error instanceof TypeError) {
+            setStatus(
+                "Unable to connect to the server. Check your connection and try again.",
+                "error"
+            );
+        } else {
+            setStatus(
+                error.message || "Something went wrong.",
+                "error"
+            );
+        }
 
     } finally {
+        clearTimeout(timeoutId);
         setLoading(false);
     }
 });
+
+// ==========================================
+// IMAGE VALIDATION
+// ==========================================
+
+function validateImage(imageUrl) {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+
+        image.onload = () => {
+            if (
+                image.naturalWidth === 0 ||
+                image.naturalHeight === 0
+            ) {
+                reject(
+                    new Error("The generated image could not be displayed.")
+                );
+                return;
+            }
+
+            resolve();
+        };
+
+        image.onerror = () => {
+            reject(
+                new Error("The generated image is invalid or corrupted.")
+            );
+        };
+
+        image.src = imageUrl;
+    });
+}
+
+function readPositiveInteger(value) {
+    if (value === null) {
+        return null;
+    }
+
+    const number = Number(value);
+
+    return Number.isSafeInteger(number) && number > 0
+        ? number
+        : null;
+}
+
+function createResultId() {
+    if (typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+    }
+
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+// ==========================================
+// OBJECT URL MANAGEMENT
+// ==========================================
+
+function createTrackedObjectURL(blob) {
+    const url = URL.createObjectURL(blob);
+    imageUrls.add(url);
+
+    return url;
+}
+
+function revokeImageUrl(url) {
+    if (!imageUrls.has(url)) {
+        return;
+    }
+
+    URL.revokeObjectURL(url);
+    imageUrls.delete(url);
+}
+
+function releaseUnusedImageUrls() {
+    const activeUrls = new Set(
+        generationHistory.map(result => result.imageUrl)
+    );
+
+    if (currentImageUrl) {
+        activeUrls.add(currentImageUrl);
+    }
+
+    for (const url of imageUrls) {
+        if (!activeUrls.has(url)) {
+            revokeImageUrl(url);
+        }
+    }
+}
 
 // ==========================================
 // DISPLAY GENERATED QR CODE
@@ -135,6 +301,7 @@ function displayResult(result) {
     preview.src = result.imageUrl;
     preview.hidden = false;
 
+    placeholder.textContent = "Your QR code will appear here.";
     placeholder.hidden = true;
 
     dimensions.textContent =
@@ -147,9 +314,34 @@ function displayResult(result) {
     resultDetails.hidden = false;
 
     downloadButton.href = result.imageUrl;
-    downloadButton.download = `qrcode.${result.format}`;
+    downloadButton.download = createFilename(result);
     downloadButton.hidden = false;
 }
+
+function createFilename(result) {
+    const timestamp = result.createdAt
+        .toISOString()
+        .replace(/[:.]/g, "-");
+
+    return `qrcode-${timestamp}.${result.format}`;
+}
+
+// ==========================================
+// PREVIEW ERROR HANDLING
+// ==========================================
+
+preview.addEventListener("error", () => {
+    preview.hidden = true;
+    placeholder.hidden = false;
+
+    placeholder.textContent =
+        "Unable to display this QR code. Try generating it again.";
+
+    setStatus(
+        "The QR code preview could not be displayed.",
+        "error"
+    );
+});
 
 // ==========================================
 // CHARACTER COUNTER
@@ -180,11 +372,14 @@ clearButton.addEventListener("click", () => {
     preview.removeAttribute("src");
     preview.hidden = true;
 
+    placeholder.textContent = "Your QR code will appear here.";
     placeholder.hidden = false;
 
     resultDetails.hidden = true;
+
     downloadButton.hidden = true;
     downloadButton.removeAttribute("href");
+    downloadButton.removeAttribute("download");
 
     currentImageUrl = null;
 
@@ -199,17 +394,6 @@ clearButton.addEventListener("click", () => {
 // GENERATION HISTORY
 // ==========================================
 
-function addToHistory(result) {
-    generationHistory.unshift(result);
-
-    if (generationHistory.length > MAX_HISTORY) {
-        generationHistory.pop();
-    }
-
-    renderHistory();
-    releaseUnusedImageUrls();
-}
-
 function renderHistory() {
     historyList.replaceChildren();
 
@@ -217,77 +401,112 @@ function renderHistory() {
 
     generationHistory.forEach((result, index) => {
         const item = document.createElement("li");
-        const button = document.createElement("button");
+        item.className = "history-entry";
 
-        button.type = "button";
-        button.className = "history-item";
+        const restoreButton = document.createElement("button");
+
+        restoreButton.type = "button";
+        restoreButton.className = "history-item";
 
         const previewText = result.data.length > 35
             ? `${result.data.slice(0, 35)}...`
             : result.data;
 
-        button.textContent =
+        restoreButton.textContent =
             `${previewText} | ${result.format.toUpperCase()} | ${result.mode}`;
 
-        button.setAttribute(
+        restoreButton.setAttribute(
             "aria-label",
             `Restore QR code ${index + 1}: ${previewText}`
         );
 
-        button.addEventListener("click", () => {
-            displayResult(result);
-
-            setStatus(
-                "Previous QR code restored from history.",
-                "success"
-            );
-
-            // Move the selected entry to the top.
-            generationHistory.splice(index, 1);
-            generationHistory.unshift(result);
-
-            renderHistory();
+        // Use the stable result ID rather than a captured array index.
+        restoreButton.addEventListener("click", () => {
+            restoreHistoryEntry(result.id);
         });
 
-        item.appendChild(button);
+        const deleteButton = document.createElement("button");
+
+        deleteButton.type = "button";
+        deleteButton.className = "history-delete";
+        deleteButton.textContent = "Delete";
+
+        deleteButton.setAttribute(
+            "aria-label",
+            `Delete QR code ${index + 1} from history`
+        );
+
+        deleteButton.addEventListener("click", () => {
+            deleteHistoryEntry(result.id);
+        });
+
+        item.appendChild(restoreButton);
+        item.appendChild(deleteButton);
+
         historyList.appendChild(item);
     });
+
+    clearHistoryButton.disabled = generationHistory.length === 0;
 }
 
-// ==========================================
-// IMAGE URL CLEANUP
-// ==========================================
-
-function releaseUnusedImageUrls() {
-    const activeUrls = new Set(
-        generationHistory.map(result => result.imageUrl)
+function restoreHistoryEntry(id) {
+    const index = generationHistory.findIndex(
+        result => result.id === id
     );
 
-    if (currentImageUrl) {
-        activeUrls.add(currentImageUrl);
+    if (index === -1) {
+        return;
     }
 
-    // Only revoke URLs that are no longer referenced.
-    // This prevents breaking the currently displayed image.
-    for (const result of imageUrls) {
-        if (!activeUrls.has(result)) {
-            URL.revokeObjectURL(result);
-            imageUrls.delete(result);
-        }
-    }
+    const [result] = generationHistory.splice(index, 1);
+
+    generationHistory.unshift(result);
+
+    displayResult(result);
+
+    dataInput.value = result.data;
+    updateCharacterCount();
+
+    renderHistory();
+    releaseUnusedImageUrls();
+
+    setStatus(
+        "Previous QR code restored from history.",
+        "success"
+    );
 }
 
-// Tracks all generated object URLs.
-const imageUrls = new Set();
+function deleteHistoryEntry(id) {
+    generationHistory = generationHistory.filter(
+        result => result.id !== id
+    );
 
-// Register each newly generated URL.
-const originalCreateObjectURL = URL.createObjectURL.bind(URL);
+    renderHistory();
+    releaseUnusedImageUrls();
 
-URL.createObjectURL = function (blob) {
-    const url = originalCreateObjectURL(blob);
-    imageUrls.add(url);
-    return url;
-};
+    setStatus("History entry deleted.", "success");
+}
+
+function clearHistory() {
+    generationHistory = [];
+
+    renderHistory();
+    releaseUnusedImageUrls();
+
+    setStatus("Generation history cleared.", "success");
+}
+
+// ==========================================
+// CLEAR HISTORY BUTTON
+// ==========================================
+
+clearHistoryButton.addEventListener("click", () => {
+    if (isGenerating || generationHistory.length === 0) {
+        return;
+    }
+
+    clearHistory();
+});
 
 // ==========================================
 // LOADING AND STATUS
@@ -298,6 +517,10 @@ function setLoading(isLoading) {
 
     generateButton.disabled = isLoading;
     clearButton.disabled = isLoading;
+    clearHistoryButton.disabled =
+        isLoading || generationHistory.length === 0;
+
+    form.setAttribute("aria-busy", String(isLoading));
 
     generateButton.textContent = isLoading
         ? "Generating..."
