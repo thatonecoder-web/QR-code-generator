@@ -1,3 +1,4 @@
+
 """Tests for the Flask web application."""
 
 import pytest
@@ -65,6 +66,46 @@ def test_generate_svg_success(client, valid_payload):
     assert b"<svg" in response.data
 
     assert response.headers["X-QR-Format"] == "svg"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        "1234567890",
+        "HELLO WORLD",
+        "Hello, world!",
+        "Café QR",
+    ],
+)
+def test_generate_auto_mode_success(client, valid_payload, data):
+    """The API should generate QR codes using automatic mode selection."""
+    valid_payload["data"] = data
+    valid_payload["mode"] = "auto"
+
+    response = client.post(
+        "/api/generate",
+        json=valid_payload,
+    )
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/png"
+    assert response.data.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_generate_auto_mode_svg_success(client, valid_payload):
+    """Automatic mode should also work with SVG output."""
+    valid_payload["data"] = "HELLO WORLD"
+    valid_payload["mode"] = "auto"
+    valid_payload["format"] = "svg"
+
+    response = client.post(
+        "/api/generate",
+        json=valid_payload,
+    )
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/svg+xml"
+    assert b"<svg" in response.data
 
 
 def test_generate_missing_data(client, valid_payload):

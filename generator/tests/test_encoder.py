@@ -2,7 +2,7 @@ import pytest
 
 from qr_generator.encoder import encode, encode_and_pad
 from qr_generator import version_info
-
+from qr_generator.encoder import encode, encode_and_pad, select_mode
 
 def test_encode_text():
     result = encode("Hello")
@@ -148,3 +148,29 @@ def test_encode_and_pad_alphanumeric():
 
     assert len(bits) == version_info.total_data_codewords(1, "L") * 8
     assert bits.startswith("0010" + "000000101")
+
+@pytest.mark.parametrize(
+    ("data", "expected_mode"),
+    [
+        ("0123456789", "numeric"),
+        ("HELLO WORLD", "alphanumeric"),
+        ("HELLO: WORLD/123", "alphanumeric"),
+        ("hello world", "byte"),
+        ("Hello!", "byte"),
+        ("Café", "byte"),
+    ],
+)
+def test_select_mode(data, expected_mode):
+    assert select_mode(data) == expected_mode
+
+
+def test_encode_auto_uses_numeric_mode():
+    assert encode("12345", mode="auto").startswith("0001")
+
+
+def test_encode_auto_uses_alphanumeric_mode():
+    assert encode("HELLO", mode="auto").startswith("0010")
+
+
+def test_encode_auto_uses_byte_mode():
+    assert encode("Hello", mode="auto").startswith("0100")

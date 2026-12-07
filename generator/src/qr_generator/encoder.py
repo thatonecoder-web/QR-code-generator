@@ -1,6 +1,7 @@
 """Data encoding functionality for QR Code generation.
 
 Supports:
+- Automatic mode selection
 - Numeric mode
 - Alphanumeric mode
 - Byte mode
@@ -37,6 +38,25 @@ def _validate_mode(mode: str) -> None:
             "mode must be one of "
             f"{tuple(MODE_INDICATORS.keys())}"
         )
+
+
+def select_mode(data: str) -> str:
+    """Select the most efficient supported encoding mode for the input.
+
+    Numeric mode is preferred for ASCII digits.
+    Alphanumeric mode is used when every character is supported.
+    Byte mode handles everything else.
+    """
+    if not isinstance(data, str):
+        raise TypeError("data must be a string")
+
+    if data and data.isascii() and data.isdigit():
+        return "numeric"
+
+    if all(char in ALPHANUMERIC_CHARSET for char in data):
+        return "alphanumeric"
+
+    return "byte"
 
 
 def _character_count_bits(mode: str, version: int) -> int:
@@ -135,7 +155,7 @@ def encode(
 
     Args:
         data: Text to encode.
-        mode: Numeric, alphanumeric, or byte.
+        mode: Automatic, numeric, alphanumeric, or byte.
         version: QR Code version (1-4).
 
     Returns:
@@ -144,6 +164,9 @@ def encode(
     """
     if not isinstance(data, str):
         raise TypeError("data must be a string")
+
+    if mode == "auto":
+        mode = select_mode(data)
 
     _validate_mode(mode)
 

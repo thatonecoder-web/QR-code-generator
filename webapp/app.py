@@ -1,3 +1,4 @@
+
 """Flask application for the QR-code-generator web interface."""
 
 from pathlib import Path
@@ -29,6 +30,7 @@ def api_error(message: str, code: str, status: int):
         "error": message,
         "code": code,
     }), status
+
 
 @app.errorhandler(RequestEntityTooLarge)
 def handle_request_too_large(error):
@@ -97,7 +99,7 @@ def generate_qr():
     # Validate encoding mode.
     if (
         not isinstance(mode, str)
-        or mode not in {"numeric", "alphanumeric", "byte"}
+        or mode not in {"auto", "numeric", "alphanumeric", "byte"}
     ):
         return api_error(
             "Invalid encoding mode.",
@@ -125,15 +127,12 @@ def generate_qr():
         )
 
     # Validate quiet zone.
-
-    # Validate quiet zone.
     if type(quiet_zone) is not int or not 0 <= quiet_zone <= 20:
         return api_error(
             "Quiet zone must be an integer between 0 and 20.",
             "invalid_quiet_zone",
             400,
         )
-
 
     try:
         matrix = generate(

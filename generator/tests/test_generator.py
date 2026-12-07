@@ -319,3 +319,62 @@ def test_generate_supports_all_encoding_modes(data, mode):
 
     assert decoded_text == data
     assert decoded_level == "M"
+
+@pytest.mark.parametrize(
+    ("data", "expected_mode"),
+    [
+        ("0123456789012345", "numeric"),
+        ("HELLO WORLD", "alphanumeric"),
+        ("Café QR", "byte"),
+    ],
+)
+def test_generate_supports_auto_mode(data, expected_mode):
+    matrix = generate(
+        data,
+        error_correction="M",
+        mode="auto",
+    )
+
+    version = (matrix.size - 17) // 4
+
+    decoded_text, decoded_level, _ = _decode(matrix, version)
+
+    assert decoded_text == data
+    assert decoded_level == "M"
+
+    # Verify the actual encoding mode used in the QR matrix.
+    _, _, mask_id = _decode(matrix, version)
+    unmasked = apply_mask(matrix, mask_id)
+    bits = _read_zig_zag_bits(unmasked)
+
+    remainder = version_info.remainder_bits(version)
+
+    if remainder:
+        bits = bits[:-remainder]
+
+    codewords = bits_to_codewords(bits)
+    block_sizes = version_info.data_block_sizes(version, decoded_level)
+    data_codewords = sum(block_sizes)
+
+    blocks = [[] for _ in block_sizes]
+    index = 0
+
+    for position in range(max(block_sizes)):
+        for block_index, size in enumerate(block_sizes):
+            if position < size:
+                blocks[block_index].append(codewords[index])
+                index += 1
+
+    original_data = [
+        codeword for block in blocks for codeword in block
+    ]
+
+    encoded_bits = codewords_to_bits(original_data)
+
+    expected_indicators = {
+        "numeric": "0001",
+        "alphanumeric": "0010",
+        "byte": "0100",
+    }
+
+    assert encoded_bits[:4] == expected_indicators[expected_mode]

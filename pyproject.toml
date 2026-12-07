@@ -33,7 +33,7 @@ package-dir = {"" = "generator/src"}
 where = ["generator/src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["generator/src"]
+pythonpath = [".", "generator/src"]
 testpaths = [
     "generator/tests",
     "webapp/tests"
