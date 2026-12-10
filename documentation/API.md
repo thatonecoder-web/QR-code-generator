@@ -20,7 +20,7 @@ Serves the browser-based frontend.
 
 ### POST /api/generate
 
-Generates a QR code from a JSON request and returns an image.
+Generates a QR code from a JSON request and returns the resulting image.
 
 **Content-Type:** `application/json`
 
@@ -30,7 +30,7 @@ Generates a QR code from a JSON request and returns an image.
 {
   "data": "https://example.com",
   "error_correction": "M",
-  "mode": "byte",
+  "mode": "auto",
   "format": "png",
   "scale": 10,
   "quiet_zone": 4
@@ -41,7 +41,7 @@ Generates a QR code from a JSON request and returns an image.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `data` | String | Required | Text or URL to encode |
+| `data` | String | Required | Non-empty text or URL to encode |
 | `error_correction` | String | `M` | Error-correction level |
 | `mode` | String | `byte` | Encoding mode |
 | `format` | String | `png` | Output image format |
@@ -52,7 +52,7 @@ Generates a QR code from a JSON request and returns an image.
 
 Error correction: `L`, `M`, `Q`, `H`.
 
-Encoding mode: `numeric`, `alphanumeric`, `byte`.
+Encoding mode: `auto`, `numeric`, `alphanumeric`, `byte`.
 
 Output format: `png`, `svg`.
 
@@ -64,6 +64,16 @@ Rendering settings:
 | Quiet zone | 0 | 20 |
 
 The request body is limited to 16 KB.
+
+#### Encoding-mode behaviour
+
+The `auto` option selects one encoding mode for the complete input:
+
+- Numeric mode is selected for non-empty strings containing only ASCII digits.
+- Alphanumeric mode is selected when every character belongs to the QR alphanumeric character set: `0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:`.
+- Byte mode is selected for all other inputs.
+
+Automatic selection does not currently split a payload into multiple encoding segments. If no mode is supplied, the API defaults to `byte`.
 
 #### Successful response
 
@@ -126,12 +136,12 @@ curl -X POST http://127.0.0.1:5000/api/generate \
   --output qrcode.png
 ```
 
-### SVG generation
+### SVG generation with automatic mode selection
 
 ```bash
 curl -X POST http://127.0.0.1:5000/api/generate \
   -H "Content-Type: application/json" \
-  -d "{\"data\":\"https://example.com\",\"format\":\"svg\"}" \
+  -d "{\"data\":\"https://example.com\",\"mode\":\"auto\",\"format\":\"svg\"}" \
   --output qrcode.svg
 ```
 
@@ -142,14 +152,16 @@ The API validates incoming requests before calling the QR generator:
 - Requests must use JSON.
 - The JSON body must be an object.
 - Input data must be a non-empty string.
-- Encoding and error-correction settings must use supported values.
+- Encoding mode must be one of the supported values.
+- Error-correction level must be one of `L`, `M`, `Q`, or `H`.
+- Output format must be `png` or `svg`.
 - Scale must be an integer from 1 through 50.
 - Quiet zone must be an integer from 0 through 20.
 - The request body cannot exceed 16 KB.
 
 Invalid values are rejected with structured JSON errors.
 
-## Implementation
+## Implementation and tests
 
 The endpoint is implemented in `webapp/app.py`.
 
