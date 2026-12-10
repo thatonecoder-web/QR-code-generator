@@ -2,7 +2,31 @@
 
 All notable changes to QR-generator are documented here.
 
-Development milestones and package metadata versions are tracked separately. The package metadata version remains `0.1.9.5` until a formal release is prepared.
+Development milestones and package metadata versions are tracked separately. The package metadata version remains `0.1.9.5` until a formal package release is prepared.
+
+## v0.2.2 — Automatic Encoding Mode and Frontend Completion
+
+### Added
+
+- Automatic encoding-mode selection through the Python generator API.
+- Automatic encoding-mode selection through the web API.
+- Automatic mode selection in the browser interface.
+- Selection of numeric mode for non-empty ASCII digit input.
+- Selection of alphanumeric mode when the complete input is supported by the QR alphanumeric character set.
+- Fallback to byte mode for other input.
+
+### Updated
+
+- Completed the v0.2.2 browser frontend implementation and integration with the Flask API.
+- Updated the generator and frontend workflow to expose automatic encoding selection.
+- Expanded and verified the project test suite.
+
+### Notes
+
+- Automatic mode selection chooses one encoding mode for the entire payload; mixed-mode segmentation is not implemented.
+- The CLI continues to expose numeric, alphanumeric, and byte modes. Automatic mode selection is available through the Python API and web application.
+- The v0.2.2 development checkpoint was verified with 315 passing tests.
+- The Python package metadata version remains `0.1.9.5`.
 
 ## v0.2.1 — API Hardening
 
