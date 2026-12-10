@@ -6,19 +6,22 @@ QR-generator implements QR Code generation in Python and provides a command-line
 
 ## Project status
 
-**Current development milestone: v0.2.1**
+**Current development milestone: v0.2.2**
 
-The v0.2.1 milestone focuses on API validation, request-size protection, standardized error responses, and expanded backend test coverage.
+This milestone introduces automatic encoding-mode selection in the Python generator and web application, alongside the completed browser frontend integration.
 
 **Python package metadata version:** `0.1.9.5`
 
-The development milestone and package metadata version are tracked separately. The package version will be updated when a formal release is prepared.
+The development milestone and package metadata version are tracked separately. The package metadata version will be updated when a formal package release is prepared.
 
 ## Feature status
 
 | Component | Status |
 | --- | --- |
 | Core QR generation | Implemented |
+| QR versions 1–4 | Implemented |
+| Numeric, alphanumeric, and byte encoding | Implemented |
+| Automatic encoding-mode selection | Implemented in Python API and web application |
 | PNG and SVG rendering | Implemented |
 | Terminal rendering | Implemented |
 | Direct and interactive CLI | Implemented |
@@ -32,10 +35,10 @@ The development milestone and package metadata version are tracked separately. T
 
 | Document | Description |
 | --- | --- |
-| [API Reference](API.md) | Flask routes, request parameters, responses, and error codes |
-| [Architecture](ARCHITECTURE.md) | Project structure and component responsibilities |
+| [API Reference](API.md) | Flask routes, request parameters, responses, validation, and error codes |
+| [Architecture](ARCHITECTURE.md) | Project structure, component responsibilities, and data flow |
 | [Changelog](CHANGELOG.md) | Development history and notable changes |
-| [Frontend Guide](../frontend/README.md) | Frontend files and backend integration |
+| [Frontend Guide](../frontend/README.md) | Frontend files, local setup, and backend integration |
 
 ## Installation
 
@@ -70,9 +73,11 @@ python -m pip install -e ".[dev]"
 ```python
 from qr_generator import generate
 
-matrix = generate("Hello, QR-generator!")
+matrix = generate("Hello, QR-generator!", mode="auto")
 print(matrix)
 ```
+
+The `auto` mode selects numeric, alphanumeric, or byte mode for the entire input. It does not split a payload into multiple encoding segments.
 
 ### Command-line interface
 
@@ -85,6 +90,8 @@ Interactive mode:
 ```bash
 qr-generator --interactive
 ```
+
+The CLI currently exposes numeric, alphanumeric, and byte modes. Automatic mode selection is available through the Python API and web application.
 
 ### Web application
 
@@ -101,7 +108,7 @@ The application is normally available at `http://127.0.0.1:5000`.
 Run the complete test suite:
 
 ```bash
-python -m pytest
+python -m pytest -q
 ```
 
 The pytest configuration includes:
@@ -109,12 +116,15 @@ The pytest configuration includes:
 - `generator/tests/`
 - `webapp/tests/`
 
+The v0.2.2 development checkpoint was verified with 315 passing tests.
+
 ## Supported QR functionality
 
 - QR Code Versions 1–4
 - Numeric, alphanumeric, and byte-mode encoding
+- Automatic mode selection in the Python API and web application
 - Error-correction levels L, M, Q, and H
-- Automatic version selection
+- Automatic QR version selection
 - Reed-Solomon error correction
 - Eight masking patterns and automatic mask selection
 - PNG, SVG, and terminal rendering
@@ -126,6 +136,7 @@ The pytest configuration includes:
 3. Keep frontend and backend responsibilities separate.
 4. Add automated tests for new functionality and regressions.
 5. Document meaningful changes as development progresses.
+6. Keep documentation aligned with the implemented behaviour and supported interfaces.
 
 ## Repository structure
 
