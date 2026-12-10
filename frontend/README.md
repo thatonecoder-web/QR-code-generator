@@ -2,7 +2,7 @@
 
 The browser-based interface for QR-generator.
 
-The frontend communicates with the Flask backend to generate QR codes and download the resulting images.
+The frontend communicates with the Flask backend to generate QR codes and download the resulting images. It provides controls for input data, error correction, encoding mode, output format, and rendering settings.
 
 ## Technologies
 
@@ -42,14 +42,29 @@ The JSON request supports:
 
 - Text or URL input
 - Error-correction selection
-- Encoding-mode selection
+- Encoding-mode selection, including automatic mode
 - PNG or SVG output
 - Image scale
 - Quiet-zone width
 
 The backend validates the request, invokes the Python QR generator, and returns the generated image.
 
-See the [API Reference](../documentation/API.md) for request parameters, response headers, and error codes.
+See the [API Reference](../documentation/API.md) for request parameters, response headers, validation rules, and error codes.
+
+## Encoding modes
+
+The frontend can request one of four modes:
+
+| Mode | Behaviour |
+| --- | --- |
+| `numeric` | Numeric encoding |
+| `alphanumeric` | QR alphanumeric encoding |
+| `byte` | Byte encoding |
+| `auto` | Let the generator select one mode for the complete input |
+
+Automatic selection chooses numeric mode for non-empty ASCII digit strings, alphanumeric mode when all characters are supported by the QR alphanumeric character set, and byte mode otherwise.
+
+Automatic mode selection is not mixed-mode segmentation. The generator selects one mode for the entire payload.
 
 ## Running the frontend
 
@@ -60,7 +75,11 @@ python -m pip install -e ".[web,dev]"
 python -m flask --app webapp.app run --debug
 ```
 
-Open `http://127.0.0.1:5000` in a browser.
+Open:
+
+```text
+http://127.0.0.1:5000
+```
 
 Opening `index.html` directly from the filesystem is not the intended workflow because API requests require the Flask backend.
 
@@ -71,4 +90,5 @@ Opening `index.html` directly from the filesystem is not the intended workflow b
 - Keep page structure in `index.html`.
 - Send QR-generation requests to the Flask API.
 - Do not duplicate QR-generation algorithms in JavaScript.
+- Keep request and response handling consistent with the API reference.
 - Test frontend changes against the running backend.
